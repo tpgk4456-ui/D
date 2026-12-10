@@ -1,0 +1,88 @@
+{
+  "assets": {
+    "Oar_Prop": {
+      "tris": 124,
+      "kb": 15.0,
+      "qa_pass": true
+    },
+    "Mooring_Stake": {
+      "tris": 506,
+      "kb": 25.0,
+      "qa_pass": true
+    },
+    "Mooring_Knot": {
+      "tris": 276,
+      "kb": 21.1,
+      "qa_pass": true
+    },
+    "Net_Pile": {
+      "tris": 586,
+      "kb": 29.1,
+      "qa_pass": true
+    },
+    "Basket": {
+      "tris": 416,
+      "kb": 22.0,
+      "qa_pass": true
+    },
+    "Crowd": {
+      "tris": 3396,
+      "kb": 101.4,
+      "qa_pass": true
+    }
+  },
+  "qa": {
+    "Oar_Prop": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 1,
+      "warning_details": [
+        "asset lowest point z=-0.0416 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Intentional grab pivot at the shaft centre of mass, so the oar straddles z=0."
+      ]
+    },
+    "Mooring_Stake": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 0,
+      "warning_details": []
+    },
+    "Mooring_Knot": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 1,
+      "warning_details": [
+        "asset lowest point z=-0.0747 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Intentional knot-centre pivot; place it 0.55 m above the stake's sand datum."
+      ]
+    },
+    "Net_Pile": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 0,
+      "warning_details": []
+    },
+    "Basket": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 0,
+      "warning_details": []
+    },
+    "Crowd": {
+      "pass": true,
+      "errors": [],
+      "accepted": [],
+      "warnings": 0,
+      "warning_details": []
+    }
+  }
+}

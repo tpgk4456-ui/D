@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using EyesOnTheLight.Shore;
+
+namespace EyesOnTheLight.EditorTools
+{
+    public static partial class SceneBuilder
+    {
+        // +X is the lake/boat, -X is inland, +Z leads around the bay to Hills.fbx.
+        // The dense near-shore rows overlap UNDER the original sand, without changing its mesh.
+        private static void CreateShoreMainland(GameObject shore, GameObject hills, ShoreWalkArea walk, Palette palette)
+        {
+            var root = new GameObject("S0 Mainland Terrain");
+            root.isStatic = true;
+            var ground = new MainlandMesh();
+            var details = new MainlandMesh();
+            var random = new System.Random(200120);
+            float[] rows = { -1500, -900, -600, -420, -300, -210, -150, -105, -75, -55, -40, -28, -20, -15, -12,
+                -10, -8.5f, -7, -5.8f, -4, -1, 2, 5, 8, 10, 11.5f, 13, 16, 20, 25, 31,
+                38, 45, 51, 56, 62, 70, 82, 100, 125, 160, 210, 300, 420, 600, 900, 1500 };
+            float[] depths = { 0, 0.7f, 1.8f, 3, 5, 8, 12, 17, 23, 31, 42, 55, 72, 95,
+                125, 165, 220, 290, 380, 500, 650, 900, 1300, 1800 };
+            var samples = new Vector3[rows.Length, depths.Length];
+            // Sample the existing hills so the new land passes underneath them, including the
+            // crowd/prayer paths. These temporary colliders are never saved or used by gameplay.
+            var hillColliders = new List<MeshCollider>();
+            var shoreColliders = new List<MeshCollider>();
+            try
+            {
+                AddSamplers(hills, hillColliders);
+                AddSamplers(shore, shoreColliders);
+                Physics.SyncTransforms();
+                for (int row = 0; row < rows.Length; row++)
+                    for (int col = 0; col < depths.Length; col++)
+                    {
+                        float z = rows[row];
+                        float x = MainlandCoast(z) - depths[col];
+                        // Keep the shoreline and sand seam exact; break up the inland grid.
+                        if (col > 3 && row > 0 && row < rows.Length - 1)
+                        {
+                            x += ((float)random.NextDouble() - 0.5f) * Mathf.Min(3, depths[col] * 0.08f);
+                            z += ((float)random.NextDouble() - 0.5f) * Mathf.Min(2, (rows[row + 1] - rows[row - 1]) * 0.15f);
+                        }
+                        float inland = MainlandCoast(z) - x;
+                        float rise = Mathf.SmoothStep(0, 1, inland / 32f);
+                        float rolling = 3.5f + 5f * Mathf.PerlinNoise(x * 0.017f + 37, z * 0.019f + 91)
+                            + 7f * Mathf.PerlinNoise(x * 0.007f + 13, z * 0.008f + 53);
+                        float y = Mathf.Lerp(-0.24f, 0.65f, Mathf.SmoothStep(0, 1, inland / 3f)) + rise * rolling;
+                        float outsideSand = Mathf.Max(0, -13.5f - x, -5.8f - z, z - 10f);
+                        // At/below the walk rectangle, stay beneath even the driest .035 m sand.
+                        y = Mathf.Min(y, 0.015f + 0.07f * outsideSand * outsideSand);
+                        if (z >= 48 && SampleLand(hillColliders, x, z, out float hillY))
+                            // Leave clearance for interpolation between the coarse hill samples;
+                            // the original hill surface and its crowd/prayer paths stay on top.
+                            y = Mathf.Min(y, Mathf.Max(0.12f, hillY - 1f));
+                        samples[row, col] = new Vector3(x, y, z);
+                    }
+                for (int row = 0; row < rows.Length - 1; row++)
+                    for (int col = 0; col < depths.Length - 1; col++)
+                    {
+                        var a = samples[row, col]; var b = samples[row, col + 1];
+                        var c = samples[row + 1, col]; var d = samples[row + 1, col + 1];
+                        if ((row + col) % 2 == 0) { TerrainFace(a, b, d); TerrainFace(a, d, c); }
+                        else { TerrainFace(a, b, c); TerrainFace(b, d, c); }
+                    }
+                var land = SaveMainlandMesh(root.transform, "S0 Mainland Land", ground, palette.shoreLowPoly, true);
+                var landCollider = land.GetComponent<MeshCollider>();
+                Physics.SyncTransforms();
+
+                // A dirt path continues through the boundary wall toward a small fishing hamlet.
+                for (int i = 0; i < 48; i++)
+                {
+                    Vector3 a = PathPoint(i / 48f), b = PathPoint((i + 1) / 48f);
+                    Vector3 side = Vector3.Cross((b - a).normalized, Vector3.up) * 0.62f;
+                    var p = Surface(a - side); var q = Surface(a + side);
+                    var r = Surface(b - side); var s = Surface(b + side);
+                    Color dirt = MainlandColor(i % 2 == 0 ? "B2A17A" : "A99572");
+                    details.Face(p, q, r, dirt); details.Face(q, s, r, dirt);
+                }
+                InlandBoundaryStones(walk.sand.sharedMesh, details);
+                for (int i = 0; i < 22; i++)
+                {
+                    float x = -23 - (float)random.NextDouble() * 78;
+                    float z = -48 + (float)random.NextDouble() * 94;
+                    Vector3 foot = Surface(new Vector3(x, 0, z));
+                    float size = 1.5f + (float)random.NextDouble() * 1.2f;
+                    details.Box(foot + Vector3.up * size * 0.55f, new Vector3(0.32f, size * 1.1f, 0.36f), MainlandColor("866144"));
+                    for (int crown = 0; crown < 3; crown++)
+                        details.Crown(foot + new Vector3((crown - 1) * size * 0.5f, size * (1.3f + 0.12f * (crown % 2)), 0),
+                            new Vector3(size * 0.85f, size * 0.7f, size * 0.8f),
+                            MainlandColor(crown == 1 ? "88A866" : "618153"));
+                }
+                for (int i = 0; i < 38; i++)
+                {
+                    float z = -24 + (float)random.NextDouble() * 76;
+                    float x = MainlandCoast(z) - 3 - (float)random.NextDouble() * 36;
+                    if (x > -14 && z > -6 && z < 11) continue;
+                    var foot = Surface(new Vector3(x, 0, z));
+                    float size = 0.4f + (float)random.NextDouble() * 0.8f;
+                    details.Crown(foot + Vector3.up * size * 0.2f, new Vector3(size, size * 0.5f, size * 0.7f), MainlandColor("A49786"));
+                }
+                House(new Vector3(-51, 0, -17), 1f);
+                House(new Vector3(-64, 0, -28), 0.85f);
+                if (ground.TriangleCount + details.TriangleCount >= 25000)
+                    throw new InvalidOperationException("Combined mainland geometry exceeds the Quest triangle budget.");
+                SaveMainlandMesh(root.transform, "S0 Mainland Dressing", details, palette.shoreLowPoly, false);
+                // The rig already uses a 1200 m far plane. Warm, subtle haze softens the new
+                // horizon while the shared lit shader continues to respond to Sunset().
+                RenderSettings.fog = true;
+                RenderSettings.fogDensity = 0.0035f;
+                Debug.Log($"S0_MAINLAND_TRIANGLES terrain={ground.TriangleCount} dressing={details.TriangleCount} total={ground.TriangleCount + details.TriangleCount}");
+
+                void TerrainFace(Vector3 a, Vector3 b, Vector3 c)
+                {
+                    float height = (a.y + b.y + c.y) / 3;
+                    float slope = Mathf.Abs(Vector3.Cross(b - a, c - a).normalized.y);
+                    string[] colors = height < 0.9f ? new[] { "D9B98A", "B2A17A", "A99572" }
+                        : slope < 0.85f ? new[] { "9F947E", "A49786", "78815E" }
+                        : new[] { "6C8051", "7D8C51", "9B985F", "78815E" };
+                    ground.Face(a, b, c, MainlandColor(colors[random.Next(colors.Length)]));
+                }
+                Vector3 Surface(Vector3 point)
+                {
+                    if (!landCollider.Raycast(new Ray(new Vector3(point.x, 150, point.z), Vector3.down), out var hit, 300))
+                        throw new InvalidOperationException("Mainland dressing has no land beneath " + point);
+                    float y = hit.point.y;
+                    if (SampleLand(shoreColliders, point.x, point.z, out float sandY)) y = Mathf.Max(y, sandY);
+                    return new Vector3(point.x, y + 0.035f, point.z);
+                }
+                void House(Vector3 position, float size)
+                {
+                    var foot = Surface(position);
+                    Color stone = MainlandColor("B7A994"), roof = MainlandColor("9F947E");
+                    // The sloping ground needs a solid stone foundation under the whole house.
+                    float low = foot.y, high = foot.y;
+                    for (int x = -1; x <= 1; x += 2)
+                        for (int z = -1; z <= 1; z += 2)
+                        {
+                            float y = Surface(position + new Vector3(x * 2.1f, 0, z * 1.9f) * size).y;
+                            low = Mathf.Min(low, y); high = Mathf.Max(high, y);
+                        }
+                    details.Box(new Vector3(foot.x, (low + high) * 0.5f - 0.12f * size, foot.z),
+                        new Vector3(4.3f * size, high - low + 0.5f * size, 3.9f * size), roof);
+                    foot.y = high;
+                    details.Box(foot + Vector3.up * 1.1f * size, new Vector3(4.2f, 2.4f, 3.8f) * size, stone);
+                    details.Box(foot + Vector3.up * 2.4f * size, new Vector3(4.5f, 0.32f, 4.1f) * size, roof);
+                    // Dark recessed door on the lake-facing wall; no bright UI-like accents.
+                    details.Box(foot + new Vector3(2.11f, 0.8f, 0) * size, new Vector3(0.025f, 1.6f, 0.85f) * size, MainlandColor("6B4434"));
+                    for (int i = 0; i < 7; i++)
+                    {
+                        Vector3 wallFoot = Surface(position + new Vector3(3.4f, 0, -2.3f + i * 0.7f) * size);
+                        details.Box(wallFoot + Vector3.up * 0.25f * size,
+                            new Vector3(0.5f, 0.6f, 0.67f) * size, roof);
+                    }
+                }
+            }
+            finally
+            {
+                foreach (var sampler in hillColliders) UnityEngine.Object.DestroyImmediate(sampler);
+                foreach (var sampler in shoreColliders) UnityEngine.Object.DestroyImmediate(sampler);
+            }
+        }
+
+        private static Vector3 PathPoint(float t) => new Vector3(-13.8f - 49 * t, 0, 2 - 30 * t + 4 * Mathf.Sin(t * Mathf.PI));
+
+        private static float MainlandCoast(float z)
+        {
+            // A continuous shoreline: southern mainland -> beach -> western bay -> far hills.
+            Vector2[] coast = { new Vector2(-420, 180), new Vector2(-100, 50), new Vector2(-40, 8),
+                new Vector2(-20, -2), new Vector2(-10, -5), new Vector2(-7, -7), new Vector2(-5.8f, -12.9f),
+                new Vector2(10, -12.9f), new Vector2(11.5f, -5), new Vector2(16, -7), new Vector2(25, -13),
+                new Vector2(38, -12), new Vector2(45, -5), new Vector2(51, 10), new Vector2(56, 25),
+                new Vector2(62, 52), new Vector2(70, 150), new Vector2(100, 210), new Vector2(420, 320) };
+            for (int i = 1; i < coast.Length; i++)
+                if (z <= coast[i].x) return Mathf.Lerp(coast[i - 1].y, coast[i].y, Mathf.InverseLerp(coast[i - 1].x, coast[i].x, z));
+            return coast[coast.Length - 1].y;
+        }
+
+        private static Color MainlandColor(string hex)
+        {
+            ColorUtility.TryParseHtmlString("#" + hex, out var color);
+            return color; // VertexColorLowPoly explicitly converts sRGB to linear; alpha=1 is lit.
+        }
+
+        private static void AddSamplers(GameObject model, List<MeshCollider> colliders)
+        {
+            foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
+            {
+                var collider = filter.gameObject.AddComponent<MeshCollider>();
+                colliders.Add(collider);
+                collider.sharedMesh = filter.sharedMesh;
+            }
+        }
+
+        private static bool SampleLand(List<MeshCollider> colliders, float x, float z, out float y)
+        {
+            y = float.NegativeInfinity;
+            foreach (var collider in colliders)
+                if (collider.Raycast(new Ray(new Vector3(x, 150, z), Vector3.down), out var hit, 300)) y = Mathf.Max(y, hit.point.y);
+            return !float.IsNegativeInfinity(y);
+        }
+
+        private static GameObject SaveMainlandMesh(Transform parent, string name, MainlandMesh data, Material material, bool collision)
+        {
+            if (data.TriangleCount >= 25000) throw new InvalidOperationException("Mainland mesh exceeds the Quest triangle budget.");
+            string path = GeneratedFolder + "/" + name + ".asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = name }; AssetDatabase.CreateAsset(mesh, path); }
+            mesh.Clear();
+            mesh.SetVertices(data.vertices); mesh.SetColors(data.colors); mesh.SetTriangles(data.triangles, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.isStatic = true;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = material;
+            if (collision) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            return go;
+        }
+
+        private static void InlandBoundaryStones(Mesh sand, MainlandMesh details)
+        {
+            var vertices = sand.vertices; var triangles = sand.triangles;
+            var edges = new Dictionary<(int, int), int>();
+            for (int i = 0; i < triangles.Length; i += 3)
+                for (int j = 0; j < 3; j++)
+                {
+                    int a = triangles[i + j], b = triangles[i + (j + 1) % 3];
+                    var key = a < b ? (a, b) : (b, a);
+                    edges.TryGetValue(key, out int count); edges[key] = count + 1;
+                }
+            foreach (var edge in edges)
+            {
+                if (edge.Value != 1) continue;
+                var a = vertices[edge.Key.Item1]; var b = vertices[edge.Key.Item2];
+                Vector3 outward;
+                if (Mathf.Abs(a.x + 13.5f) < 0.002f && Mathf.Abs(b.x + 13.5f) < 0.002f) outward = Vector3.left;
+                else if (Mathf.Abs(a.z + 5.8f) < 0.002f && Mathf.Abs(b.z + 5.8f) < 0.002f) outward = Vector3.back;
+                else if (Mathf.Abs(a.z - 10) < 0.002f && Mathf.Abs(b.z - 10) < 0.002f) outward = Vector3.forward;
+                else continue; // Lake-facing waterline stays clear of quests/boat.
+                float length = Vector3.Distance(a, b);
+                int count = Mathf.CeilToInt(length / 0.7f);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 p = Vector3.Lerp(a, b, (i + 0.5f) / count) + outward * 0.27f + Vector3.up * 0.22f;
+                    Vector3 size = new Vector3(0.55f, 0.5f + 0.07f * (i % 3), 0.55f);
+                    if (outward.x == 0) size.x = length / count + 0.04f;
+                    else size.z = length / count + 0.04f;
+                    details.Box(p, size, MainlandColor(i % 2 == 0 ? "9F947E" : "B7A994"));
+                }
+            }
+        }
+
+        // One face colour and three independent vertices give genuine flat normals. All static
+        // dressing (trees, stones, path, houses) is emitted into one mesh using the terrain material.
+        private sealed class MainlandMesh
+        {
+            public readonly List<Vector3> vertices = new List<Vector3>();
+            public readonly List<Color> colors = new List<Color>();
+            public readonly List<int> triangles = new List<int>();
+            public int TriangleCount => triangles.Count / 3;
+            public void Face(Vector3 a, Vector3 b, Vector3 c, Color color)
+            {
+                int start = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c);
+                colors.Add(color); colors.Add(color); colors.Add(color);
+                triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
+            }
+            public void Box(Vector3 center, Vector3 size, Color color)
+            {
+                Vector3 P(float x, float y, float z) => center + Vector3.Scale(size, new Vector3(x, y, z)) * 0.5f;
+                var p = new[] { P(-1,-1,-1), P(1,-1,-1), P(1,-1,1), P(-1,-1,1),
+                    P(-1,1,-1), P(1,1,-1), P(1,1,1), P(-1,1,1) };
+                int[] faces = { 0,1,5, 0,5,4, 1,2,6, 1,6,5, 2,3,7, 2,7,6,
+                    3,0,4, 3,4,7, 4,5,6, 4,6,7, 0,3,2, 0,2,1 };
+                for (int i = 0; i < faces.Length; i += 3) Face(p[faces[i]], p[faces[i + 2]], p[faces[i + 1]], color);
+            }
+            public void Crown(Vector3 center, Vector3 size, Color color)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.PI / 4, b = (i + 1) * Mathf.PI / 4;
+                    Vector3 p = center + Vector3.Scale(size, new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)));
+                    Vector3 q = center + Vector3.Scale(size, new Vector3(Mathf.Cos(b), 0, Mathf.Sin(b)));
+                    Color facet = color * (1 - 0.035f * (i % 3)); facet.a = 1;
+                    Face(p, center + Vector3.up * size.y, q, facet);
+                    Face(q, center - Vector3.up * size.y, p, facet);
+                }
+            }
+        }
+    }
+}

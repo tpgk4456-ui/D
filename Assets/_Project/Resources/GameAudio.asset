@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3eb8f9c74dc21c4307145e74295652f, type: 3}
+  m_Name: GameAudio
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Flow.GameAudioCatalog
+  clips:
+  - id: barrel_roll
+    clip: {fileID: 8300000, guid: f4029059b5b709746881018fcf346d77, type: 3}
+  - id: boom_creak
+    clip: {fileID: 8300000, guid: 1215a02d67f78cf47810412643dfa3a4, type: 3}
+  - id: calm_shore_loop
+    clip: {fileID: 8300000, guid: 08fbc5a536830e84ba837c63304dddcd, type: 3}
+  - id: deflect_whack
+    clip: {fileID: 8300000, guid: adcb869e7c7a9e349b3b80d2438739cd, type: 3}
+  - id: hint_chime
+    clip: {fileID: 8300000, guid: 3ad3eac73863b5849b2f09acbf8be3e3, type: 3}
+  - id: hit_thud
+    clip: {fileID: 8300000, guid: 80392b0f5e3c64d49be25f5517f07494, type: 3}
+  - id: knot_pull
+    clip: {fileID: 8300000, guid: fb6bbf98ec24081419a24867b766ac61, type: 3}
+  - id: lightning_charge
+    clip: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - id: oar_stroke
+    clip: {fileID: 8300000, guid: a44f4b5ee70b13a48a5de5cadbceefa7, type: 3}
+  - id: quest_done
+    clip: {fileID: 8300000, guid: 2db7ff5327f65cd46b9f7426da8529b6, type: 3}
+  - id: rescue_swell
+    clip: {fileID: 8300000, guid: a2c563ec940976047b6b498ec0c2ddef, type: 3}
+  - id: splash_big
+    clip: {fileID: 8300000, guid: 81c7d87545abc0849938ca35bab85352, type: 3}
+  - id: splash_small
+    clip: {fileID: 8300000, guid: cb36431e27d47ea4a83a035f574dc530, type: 3}
+  - id: storm_ambience_loop
+    clip: {fileID: 8300000, guid: 11ad6e9c4e1cfbe438905c191214bdc7, type: 3}
+  - id: thunder_crack
+    clip: {fileID: 8300000, guid: 8790ba928feca484fb11c6e1e7841adf, type: 3}
+  - id: ui_advance
+    clip: {fileID: 8300000, guid: dfb5f29bd855d61428fffe1be676cd5d, type: 3}
+  - id: water_scoop
+    clip: {fileID: 8300000, guid: de072b39257ac7c4685be0761ff90a29, type: 3}
+  - id: water_toss
+    clip: {fileID: 8300000, guid: 0b7b587d5ef7e7549bf8ff93534137be, type: 3}
+  - id: wave_roar
+    clip: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - id: wave_wall_rumble
+    clip: {fileID: 8300000, guid: 3264fff650973dc4e919c203f5510e2e, type: 3}
+  - id: wind_gust
+    clip: {fileID: 8300000, guid: f925d0961f8a977438ce5e486e20fbd3, type: 3}

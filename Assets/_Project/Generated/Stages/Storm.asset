@@ -1,0 +1,173 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-2984806142241695477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e41867edceee48fd875fa50c6cf89775, type: 3}
+  m_Name: Storm Pattern
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstaclePattern
+  entries:
+  - time: 3
+    type: 2
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 8
+    type: 3
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 13
+    type: 2
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 18
+    type: 3
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 23
+    type: 2
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 28
+    type: 3
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 33
+    type: 2
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 38
+    type: 3
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 43
+    type: 2
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 48
+    type: 3
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 53
+    type: 2
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+  - time: 58
+    type: 3
+    side: 1
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
+  - time: 63
+    type: 2
+    side: 0
+    parameters:
+      telegraphDuration: -1
+      spawnDistance: 6
+      sideAngle: 90
+      speed: 4
+      radius: 1.2
+      flightLifetime: 4
+      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62d9deebe19646f78a1d7e984b206b73, type: 3}
+  m_Name: Storm
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
+  sectionName: Storm
+  duration: 70
+  pattern: {fileID: -2984806142241695477}

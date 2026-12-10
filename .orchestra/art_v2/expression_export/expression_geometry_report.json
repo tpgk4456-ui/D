@@ -1,0 +1,79 @@
+{
+  "jesus_standing": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2050,
+    "face_tris": 558
+  },
+  "jesus_reaching": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2050,
+    "face_tris": 558
+  },
+  "peter": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2398,
+    "face_tris": 330
+  },
+  "disciple_a": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1430,
+    "face_tris": 318
+  },
+  "disciple_b": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1386,
+    "face_tris": 318
+  },
+  "disciple_c": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1894,
+    "face_tris": 318
+  },
+  "disciple_d": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1426,
+    "face_tris": 318
+  }
+}

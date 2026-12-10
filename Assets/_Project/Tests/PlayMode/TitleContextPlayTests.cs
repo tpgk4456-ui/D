@@ -1,0 +1,161 @@
+using System.Collections;
+using System.Collections.Generic;
+using EyesOnTheLight.Boat;
+using EyesOnTheLight.Flow;
+using EyesOnTheLight.Shore;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace EyesOnTheLight.Tests
+{
+    public sealed class TitleContextPlayTests
+    {
+        private Language previousLanguage;
+        private bool previousDesktop, hadPreference;
+        private int savedPreference;
+
+        [SetUp]
+        public void SetUp()
+        {
+            previousLanguage = Localization.Current;
+            previousDesktop = DesktopMode.ForceDesktopForTests;
+            hadPreference = PlayerPrefs.HasKey(Localization.PreferenceKey);
+            savedPreference = PlayerPrefs.GetInt(Localization.PreferenceKey);
+            DesktopMode.ForceDesktopForTests = true;
+        }
+        [TearDown]
+        public void TearDown()
+        {
+            DesktopMode.ForceDesktopForTests = previousDesktop;
+            if (hadPreference) PlayerPrefs.SetInt(Localization.PreferenceKey, savedPreference);
+            else PlayerPrefs.DeleteKey(Localization.PreferenceKey);
+            PlayerPrefs.Save();
+            Localization.SetLanguage(previousLanguage, false);
+        }
+
+        private static IEnumerator Load(string scene)
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(SceneFlow.Instance == null || !SceneFlow.Instance.IsTransitioning, Is.True);
+            yield return SceneManager.LoadSceneAsync(scene);
+            yield return null;
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator MouseCanReachBothLanguagePillsAndStartBeginsS0()
+        {
+            yield return Load(SceneNames.S0_Lakeshore);
+            var title = Object.FindAnyObjectByType<TitleMenu>();
+            var shore = Object.FindAnyObjectByType<ShoreSceneController>();
+            Assert.That(title.IsShowing, Is.True);
+            Assert.That(shore.HasBegun, Is.False);
+            Assert.That(Cursor.lockState, Is.EqualTo(CursorLockMode.None));
+            Assert.That(Cursor.visible, Is.True);
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (title.MenuCanvas.GetComponent<CanvasGroup>().alpha < 0.99f && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(title.MenuCanvas.GetComponent<CanvasGroup>().alpha, Is.GreaterThanOrEqualTo(0.99f));
+            PointerClick(title.KoreanButton);
+            Assert.That(Localization.Current, Is.EqualTo(Language.Korean));
+            Assert.That(title.KoreanButton.GetComponent<Outline>().enabled, Is.True);
+            Assert.That(title.EnglishButton.GetComponent<Outline>().enabled, Is.False);
+            Assert.That(title.StartButton.GetComponentInChildren<Text>().text, Is.EqualTo("시작"));
+            PointerClick(title.EnglishButton);
+            Assert.That(Localization.Current, Is.EqualTo(Language.English));
+            Assert.That(title.EnglishButton.GetComponent<Outline>().enabled, Is.True);
+            Assert.That(title.KoreanButton.GetComponent<Outline>().enabled, Is.False);
+            Assert.That(title.StartButton.GetComponentInChildren<Text>().text, Is.EqualTo("Start"));
+            PointerClick(title.StartButton);
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (!shore.HasBegun && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(shore.HasBegun, Is.True);
+            Assert.That(title.IsShowing, Is.False);
+            Assert.That(shore.Story.Dialogue.IsOpen, Is.True);
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(SceneNames.S0_Lakeshore));
+        }
+
+        private static void PointerClick(Button button)
+        {
+            Canvas.ForceUpdateCanvases();
+            var camera = Camera.main;
+            var data = new PointerEventData(EventSystem.current)
+            { position = camera.WorldToScreenPoint(button.transform.position), button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(data, hits);
+            Assert.That(hits.Exists(h => h.gameObject.GetComponentInParent<Button>() == button), Is.True,
+                "The free mouse cursor must reach " + button.name);
+            var target = hits.Find(h => h.gameObject.GetComponentInParent<Button>() == button).gameObject;
+            ExecuteEvents.ExecuteHierarchy(target, data, ExecuteEvents.pointerEnterHandler);
+            ExecuteEvents.ExecuteHierarchy(target, data, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.ExecuteHierarchy(target, data, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.ExecuteHierarchy(target, data, ExecuteEvents.pointerClickHandler);
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator HelpStartsHiddenAndOarPromptDisappearsWhenLookingAway()
+        {
+            yield return Load(SceneNames.S0_Lakeshore);
+            var rig = Object.FindAnyObjectByType<DesktopRig>();
+            Assert.That(rig.HelpVisible, Is.False);
+            Assert.That(rig.ControlsTagVisible, Is.True);
+            rig.enabled = false;
+            var shore = Object.FindAnyObjectByType<ShoreSceneController>();
+            var prompt = Object.FindAnyObjectByType<InteractionPrompt>();
+            Assert.That(prompt, Is.Not.Null, "Rebuild scenes before running the tests");
+            prompt.RefreshPresentation();
+            Assert.That(prompt.IsShowing, Is.False, "No prompts over the title");
+            Object.FindAnyObjectByType<TitleMenu>().Begin();
+            prompt.RefreshPresentation();
+            Assert.That(prompt.IsShowing, Is.False, "No prompts over opening dialogue");
+            shore.Story.Dialogue.Skip();
+            Vector3 ground = shore.walkArea.Clamp(shore.firstOar.transform.position + Vector3.back * 2f);
+            shore.origin.position += ground - new Vector3(shore.head.position.x, shore.origin.position.y, shore.head.position.z);
+            shore.head.rotation = Quaternion.LookRotation(shore.firstOar.transform.position - shore.head.position);
+            Physics.SyncTransforms();
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_pick_up"));
+            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_e"));
+            Assert.That(prompt.IsShowing, Is.True);
+            shore.head.rotation = Quaternion.LookRotation(
+                -Vector3.ProjectOnPlane(shore.firstOar.transform.position - shore.head.position, Vector3.up));
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.Null);
+            Assert.That(prompt.IsShowing, Is.False);
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator BailPromptFollowsMissionWaterPauseAndBusyState()
+        {
+            yield return Load(SceneNames.S1_Boat);
+            var bail = Object.FindAnyObjectByType<BailingController>();
+            var prompt = Object.FindAnyObjectByType<InteractionPrompt>();
+            var boat = Object.FindAnyObjectByType<BoatStoryController>();
+            Assert.That(prompt, Is.Not.Null);
+            boat.progress.Model.Paused = false;
+            EyesOnTheLight.Story.StoryDirector.Instance.Dialogue.Skip();
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_row"));
+            bail.Step(40.1f);
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_bail"));
+            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_b"));
+            Assert.That(prompt.IsShowing, Is.True);
+            boat.progress.Model.Paused = true;
+            prompt.RefreshPresentation();
+            Assert.That(prompt.IsShowing, Is.False);
+            boat.progress.Model.Paused = false;
+            Assert.That(bail.BeginDesktopBail(), Is.True);
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_bail"));
+            bail.Model.SetLevel(0);
+            prompt.RefreshPresentation();
+            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_bail"));
+        }
+    }
+}

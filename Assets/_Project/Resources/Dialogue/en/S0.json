@@ -1,0 +1,204 @@
+{
+  "speakers": {
+    "peter": {
+      "name": "Peter",
+      "color": "#5E9E98"
+    },
+    "andrew": {
+      "name": "Andrew",
+      "color": "#E05A4B"
+    },
+    "james": {
+      "name": "James",
+      "color": "#3E5A8C"
+    },
+    "john": {
+      "name": "John",
+      "color": "#C9A13B"
+    },
+    "matthew": {
+      "name": "Matthew",
+      "color": "#7E8B3E"
+    },
+    "jesus": {
+      "name": "Jesus",
+      "color": "#FFF1D6"
+    },
+    "narration": {
+      "name": "",
+      "color": "#999999"
+    }
+  },
+  "lines": [
+    {
+      "id": "S0_01",
+      "speaker": "narration",
+      "text": "Immediately Jesus made the disciples get into the boat, and to go ahead of him to the other side, while he sent the multitudes away. (Matthew 14:22)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_02",
+      "speaker": "john",
+      "text": "Peter! The Lord wants us to go ahead to the other side.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_03",
+      "speaker": "matthew",
+      "text": "Five thousand fed, and still twelve baskets left over. I counted three times.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_04",
+      "speaker": "peter",
+      "text": "We started with five barley loaves… I still can't believe it.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_05",
+      "speaker": "john",
+      "text": "But the oars are gone! The children were running around with them earlier.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_06",
+      "speaker": "matthew",
+      "text": "We must leave before sunset. Find the two oars, and untie the rope.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_10",
+      "speaker": "peter",
+      "text": "Found one.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_11",
+      "speaker": "john",
+      "text": "One more! I saw the children run toward the rocks.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_12",
+      "speaker": "matthew",
+      "text": "Try lifting that pile of nets.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_13",
+      "speaker": "john",
+      "text": "Both oars are aboard!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_14",
+      "speaker": "matthew",
+      "text": "Oars first, then the rope. Otherwise the boat drifts off without us.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_15",
+      "speaker": "matthew",
+      "text": "Now the rope. It's a fisherman's knot — it'll be tight.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_16",
+      "speaker": "peter",
+      "text": "Ugh… I tied it myself, and it's still tight!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_17",
+      "speaker": "peter",
+      "text": "It's loose!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_18",
+      "speaker": "matthew",
+      "text": "Food for the journey. Well done.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_20",
+      "speaker": "john",
+      "text": "All done! Peter, get in!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_21",
+      "speaker": "matthew",
+      "text": "The sun is setting. Let's hurry.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_22",
+      "speaker": "peter",
+      "text": "Right — straight across in one go!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_23",
+      "speaker": "narration",
+      "text": "After he had sent the multitudes away, he went up into the mountain by himself to pray. When evening had come, he was there alone. (Matthew 14:23)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_30",
+      "speaker": "john",
+      "text": "The people are heading home. Everyone ate their fill — look how happy they are.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_31",
+      "speaker": "matthew",
+      "text": "The Lord said he would go up the mountain alone to pray. (Matthew 14:23)",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_32",
+      "speaker": "peter",
+      "text": "When the wind comes down off those hills, this lake turns over in an instant. Those clouds look suspicious tonight…",
+      "mode": "bark"
+    }
+  ],
+  "hints": [
+    {
+      "id": "T0-1",
+      "text": "Push the left stick to aim where you want to go, then release to teleport. Use the right stick to turn.",
+      "desktop": "WASD",
+      "icon": "stick"
+    },
+    {
+      "id": "T0-2",
+      "text": "Squeeze the grip to grab the oar. Keep holding to carry it.",
+      "desktop": "E",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-3",
+      "text": "Bring the oar to a glowing spot in the boat and release the grip.",
+      "desktop": "",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-4",
+      "text": "Grab the knot and pull it hard outward (3 times).",
+      "desktop": "",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-5",
+      "text": "Point at the boat and pull the trigger to climb aboard.",
+      "desktop": "click the boat",
+      "icon": "trigger"
+    },
+    {
+      "id": "INFO-galilee",
+      "text": "The Sea of Galilee lies about 200 m below sea level. When cold wind rushes down from the surrounding hills, sudden storms can whip up.",
+      "desktop": "",
+      "icon": "button"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 62d9deebe19646f78a1d7e984b206b73, type: 3}
+  m_Name: Arrival
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
+  sectionName: Arrival
+  duration: 20
+  pattern: {fileID: 5499129067113876972}
+--- !u!114 &5499129067113876972
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e41867edceee48fd875fa50c6cf89775, type: 3}
+  m_Name: Arrival Pattern
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstaclePattern
+  entries: []

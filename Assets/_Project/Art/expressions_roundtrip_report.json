@@ -1,0 +1,405 @@
+{
+  "Disciple_L_Afraid": {
+    "tris": 2257,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        -3.5380001068115234,
+        -1.345442295074463,
+        -0.04499994218349457
+      ],
+      [
+        -0.2772643566131592,
+        0.9719995856285095,
+        1.6849998235702515
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      -0.7999998927116394,
+      -1.0500000715255737,
+      1.1999999284744263
+    ],
+    "head_distance": 3.187149666719578,
+    "head_forward_blender": [
+      -2.3841846541472478e-07,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_L_Awe": {
+    "tris": 2257,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        -3.5380001068115234,
+        -1.345442295074463,
+        -0.04499994218349457
+      ],
+      [
+        -0.2772643566131592,
+        0.9719995856285095,
+        1.6849998235702515
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      -0.7999998927116394,
+      -1.0500000715255737,
+      1.1999999284744263
+    ],
+    "head_distance": 3.187149666719578,
+    "head_forward_blender": [
+      -2.3841846541472478e-07,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_L_Worried": {
+    "tris": 2257,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        -3.5380001068115234,
+        -1.345442295074463,
+        -0.04499994218349457
+      ],
+      [
+        -0.2772643566131592,
+        0.9719995856285095,
+        1.6849998235702515
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      -0.7999998927116394,
+      -1.0500000715255737,
+      1.1999999284744263
+    ],
+    "head_distance": 3.187149666719578,
+    "head_forward_blender": [
+      -2.3841846541472478e-07,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_R_Afraid": {
+    "tris": 1757,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        0.27753371000289917,
+        0.1645577996969223,
+        -0.04499982297420502
+      ],
+      [
+        3.5379998683929443,
+        2.4820003509521484,
+        1.684999942779541
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      0.7999999523162842,
+      0.4599999785423279,
+      1.2000000476837158
+    ],
+    "head_distance": 4.659337223598306,
+    "head_forward_blender": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_R_Awe": {
+    "tris": 1757,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        0.27753371000289917,
+        0.1645577996969223,
+        -0.04499982297420502
+      ],
+      [
+        3.5379998683929443,
+        2.4820003509521484,
+        1.684999942779541
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      0.7999999523162842,
+      0.4599999785423279,
+      1.2000000476837158
+    ],
+    "head_distance": 4.659337223598306,
+    "head_forward_blender": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_R_Worried": {
+    "tris": 1757,
+    "children": [
+      "Arms",
+      "Body"
+    ],
+    "bounds": [
+      [
+        0.27753371000289917,
+        0.1645577996969223,
+        -0.04499982297420502
+      ],
+      [
+        3.5379998683929443,
+        2.4820003509521484,
+        1.684999942779541
+      ]
+    ],
+    "colors": true,
+    "arms_pivot_blender": [
+      0.7999999523162842,
+      0.4599999785423279,
+      1.2000000476837158
+    ],
+    "head_distance": 4.659337223598306,
+    "head_forward_blender": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_B_Afraid": {
+    "tris": 1386,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.41745468974113464,
+        -0.3368763029575348,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.425771027803421,
+        0.30799999833106995,
+        1.7599998712539673
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_B_Awe": {
+    "tris": 1386,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.41745468974113464,
+        -0.3368763029575348,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.425771027803421,
+        0.30799999833106995,
+        1.7599998712539673
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_B_Worried": {
+    "tris": 1386,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.41745468974113464,
+        -0.3368763029575348,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.425771027803421,
+        0.30799999833106995,
+        1.7599998712539673
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_D_Afraid": {
+    "tris": 1426,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.47919517755508423,
+        -0.29163989424705505,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.5429548621177673,
+        0.30799999833106995,
+        1.784000039100647
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_D_Awe": {
+    "tris": 1426,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.47919517755508423,
+        -0.29163989424705505,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.5429548621177673,
+        0.30799999833106995,
+        1.784000039100647
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Disciple_Standing_D_Worried": {
+    "tris": 1426,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.47919517755508423,
+        -0.29163989424705505,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.5429548621177673,
+        0.30799999833106995,
+        1.784000039100647
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Jesus_Reaching_Calm": {
+    "tris": 2050,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.5041824579238892,
+        -0.8360001444816589,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.5413293242454529,
+        0.2809999883174896,
+        1.7619999647140503
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      0.45,
+      0.75,
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Jesus_Standing_Calm": {
+    "tris": 2050,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.581329345703125,
+        -0.2950000464916229,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.581329345703125,
+        0.2809999883174896,
+        1.7619999647140503
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      0.45,
+      0.75,
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  },
+  "Peter_Standing_Afraid": {
+    "tris": 2398,
+    "children": [
+      "Figure"
+    ],
+    "bounds": [
+      [
+        -0.5556500554084778,
+        -0.30100011825561523,
+        -1.5324820523687777e-08
+      ],
+      [
+        0.5556500554084778,
+        0.26544201374053955,
+        1.7599998712539673
+      ]
+    ],
+    "colors": true,
+    "vertex_alpha": [
+      1.0
+    ],
+    "matches_original_topology_bounds_and_arms": true
+  }
+}

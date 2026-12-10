@@ -1,0 +1,9 @@
+# Task 17 — Story UI polish after Task 15 (paging + framing)
+
+See `vr_project/_preview_copy/.orchestra/snapshots/S2_hint.png` and `S0_dialogue.png` (1280×720, ~60° vertical FOV — same as desktop mode).
+1. **Hints must never page.** T4 shows "Look at the light to wind up your spring. While you look," and the rest is on a second page. A HintCard always shows its full text at once: allow up to 3 lines, widen the card to ≤ 640 px and/or use font 44–48 for hints (cap height still ≥ 15 px), keep its bottom edge ≥ 14° above the eye line. Add a test that every hint in ko/en fits on one card.
+2. **Dialogue paging breaks at natural boundaries.** S0_01 (long Scripture narration) splits as "…go ahead of / him to the other side…". Prefer 3 lines per page for narration/Scripture (speaker `narration` or lines with a "(Matthew"/"(마 " reference), and when paging is still needed split at sentence/clause punctuation (. , ; : ! ? … and Korean 、。, plus "고 "/"며 " clause ends only as a fallback), never mid-clause; never leave a lone reference "(Matthew 14:22)" on its own page.
+3. **Framing on desktop**: the DialogueBox bottom touches the screen edge at 60° FOV. Keep the VR placement idea but make sure the whole box (incl. advance indicator) is inside the 1280×720 snapshot with ≥ 24 px margin: e.g. centre at about −20°, or adapt the angle to the camera's vertical FOV (desktop mode). Still no overlap with the light target (keep the Task 15 assertion).
+Keep fonts/density/colours/localization; update the fit tests. Roslyn 0 errors / 0 warnings; orchestrator runs Unity. Edit the main project only. Summarize changes.
+
+4. Current failing test (orchestrator run after Task 16: EditMode 268/270, PlayMode 5/5): `LocalizationTests.EveryTranslationFitsCompactPagesWithoutLosingText(English)` reports `S0_31/Line` does not fit. Fix via the paging/line rules above (no text loss, no clipping) and make sure all ko/en lines pass.

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.6610702">
+  <test-suite type="TestSuite" id="1011" name="EyesOnTheLight" fullname="EyesOnTheLight" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.661070" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1005" name="EyesOnTheLight.Tests.PlayMode.dll" fullname="C:/Users/USER/orchestra-test/vr_project/_preview_copy/Library/ScriptAssemblies/EyesOnTheLight.Tests.PlayMode.dll" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.655644" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="18596" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1006" name="EyesOnTheLight" fullname="EyesOnTheLight" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.655290" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1007" name="Tests" fullname="EyesOnTheLight.Tests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.655103" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1001" name="DesktopSmokeTests" fullname="EyesOnTheLight.Tests.DesktopSmokeTests" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:15Z" duration="1.654372" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1003" name="BoatAndEndingScenesLoad" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.BoatAndEndingScenesLoad" methodname="BoatAndEndingScenesLoad" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="1962312263" result="Passed" start-time="2026-12-09 09:16:13Z" end-time="2026-12-09 09:16:14Z" duration="0.855122" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1004" name="TitleStartGoesToBoat" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.TitleStartGoesToBoat" methodname="TitleStartGoesToBoat" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="1171747324" result="Passed" start-time="2026-12-09 09:16:14Z" end-time="2026-12-09 09:16:15Z" duration="0.699804" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1002" name="WalkOnWaterRunsInDesktopMode" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.WalkOnWaterRunsInDesktopMode" methodname="WalkOnWaterRunsInDesktopMode" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="1255645611" result="Passed" start-time="2026-12-09 09:16:15Z" end-time="2026-12-09 09:16:15Z" duration="0.090819" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Saving results to: C:/Users/USER/AppData/LocalLow/DefaultCompany/EyesOnTheLight\TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

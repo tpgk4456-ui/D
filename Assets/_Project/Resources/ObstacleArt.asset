@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6f59e9a2b31688448fbe4a8f5d16004, type: 3}
+  m_Name: ObstacleArt
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstacleArt
+  material: {fileID: 2100000, guid: c0ce2da29d3e7a74bb4d432628336cd0, type: 2}
+  barrel: {fileID: 919132149155446097, guid: 1441363a5a8ef544899cf75300aea14d, type: 3}
+  mastFragment: {fileID: 919132149155446097, guid: 025a15abe3b0b4040a2df5725538a299, type: 3}
+  plank: {fileID: 919132149155446097, guid: 2a84abf00bb7ced42b2a503960540057, type: 3}
+  waveWall: {fileID: 919132149155446097, guid: cf5ad51cb86805846bb54841c9919810, type: 3}
+  lightning: {fileID: 919132149155446097, guid: 80086c3bab905b84f9498a7e40c302b6, type: 3}

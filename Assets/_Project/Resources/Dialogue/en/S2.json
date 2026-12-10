@@ -1,0 +1,204 @@
+{
+  "speakers": {
+    "peter": {
+      "name": "Peter",
+      "color": "#5E9E98"
+    },
+    "andrew": {
+      "name": "Andrew (from the boat)",
+      "color": "#E05A4B"
+    },
+    "james": {
+      "name": "James (from the boat)",
+      "color": "#3E5A8C"
+    },
+    "john": {
+      "name": "John",
+      "color": "#C9A13B"
+    },
+    "matthew": {
+      "name": "Matthew",
+      "color": "#7E8B3E"
+    },
+    "jesus": {
+      "name": "Jesus",
+      "color": "#FFF1D6"
+    },
+    "narration": {
+      "name": "",
+      "color": "#999999"
+    }
+  },
+  "lines": [
+    {
+      "id": "S2_01",
+      "speaker": "narration",
+      "text": "Peter stepped down from the boat and walked on the waters to come to Jesus. (Matthew 14:29)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S2_02",
+      "speaker": "peter",
+      "text": "It's… solid under my feet. I'm really standing on the water!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S2_03",
+      "speaker": "andrew",
+      "text": "Brother! Keep your eyes on the light — only the light!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S2_04",
+      "speaker": "peter",
+      "text": "Looking at the light steadies my heart. But if I only stand here looking, I'll never take a step.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S2_10",
+      "speaker": "peter",
+      "text": "I'm walking… I'm actually walking!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_11",
+      "speaker": "peter",
+      "text": "Can't go straight to the light… I'll go around.",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_20",
+      "speaker": "james",
+      "text": "Peter, {side}! Something's flying at you!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_21",
+      "speaker": "peter",
+      "text": "Still got a fisherman's hands!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_22",
+      "speaker": "peter",
+      "text": "Ugh…! My spring is unwinding.",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_30",
+      "speaker": "peter",
+      "text": "The wind… it's getting stronger.",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_31",
+      "speaker": "andrew",
+      "text": "Brother, a wave! On your {side}!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_32",
+      "speaker": "peter",
+      "text": "Seeing the wind… I'm afraid.",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_40",
+      "speaker": "andrew",
+      "text": "Brother, ahead! A huge wave!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_41",
+      "speaker": "peter",
+      "text": "It passed… I can see the light again!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_50",
+      "speaker": "peter",
+      "text": "Lord, save me! (Matthew 14:30)",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_51",
+      "speaker": "james",
+      "text": "He's up! Peter's back on his feet!",
+      "mode": "bark"
+    },
+    {
+      "id": "S2_60",
+      "speaker": "peter",
+      "text": "Lord… I'm almost there.",
+      "mode": "bark"
+    }
+  ],
+  "hints": [
+    {
+      "id": "T4",
+      "text": "Look at the light to wind up your spring. While you look, you stay in place.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T5",
+      "text": "Now glance away from the light and swing both arms to walk. You walk where your head faces.",
+      "desktop": "Space while looking away",
+      "icon": "button"
+    },
+    {
+      "id": "T6",
+      "text": "Your spring is almost unwound! Look at the light again to wind it up.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T7",
+      "text": "The way is blocked. Turn your head and go around.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T8",
+      "text": "Debris flies in with a gust of wind. Swing your hand to knock it away.",
+      "desktop": "click",
+      "icon": "button"
+    },
+    {
+      "id": "T9",
+      "text": "Lean away from the side where the spray rises.",
+      "desktop": "Q / E",
+      "icon": "button"
+    },
+    {
+      "id": "T10",
+      "text": "When a glowing circle appears on the water, walk out of it.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T11",
+      "text": "Looking at lightning or the sea below unwinds your spring twice as fast. Look at the light.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T12",
+      "text": "Wind your spring fully before the wave hides the light — then duck and hold as it hits.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T13",
+      "text": "Look at the light again. The hand of light will lift you up.",
+      "desktop": "",
+      "icon": "button"
+    },
+    {
+      "id": "T14",
+      "text": "Keep walking toward the light.",
+      "desktop": "",
+      "icon": "button"
+    }
+  ]
+}

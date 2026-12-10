@@ -1,0 +1,17 @@
+{
+    "name": "EyesOnTheLight.Tests.PlayMode",
+    "rootNamespace": "EyesOnTheLight.Tests",
+    "references": [
+        "EyesOnTheLight.Runtime",
+        "UnityEngine.UI",
+        "Unity.InputSystem",
+        "Unity.XR.CoreUtils",
+        "Unity.XR.Interaction.Toolkit",
+        "UnityEngine.TestRunner"
+    ],
+    "includePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "autoReferenced": false
+}

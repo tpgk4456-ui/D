@@ -1,0 +1,204 @@
+{
+  "speakers": {
+    "peter": {
+      "name": "베드로",
+      "color": "#5E9E98"
+    },
+    "andrew": {
+      "name": "안드레",
+      "color": "#E05A4B"
+    },
+    "james": {
+      "name": "야고보",
+      "color": "#3E5A8C"
+    },
+    "john": {
+      "name": "요한",
+      "color": "#C9A13B"
+    },
+    "matthew": {
+      "name": "마태",
+      "color": "#7E8B3E"
+    },
+    "jesus": {
+      "name": "예수님",
+      "color": "#FFF1D6"
+    },
+    "narration": {
+      "name": "",
+      "color": "#999999"
+    }
+  },
+  "lines": [
+    {
+      "id": "S0_01",
+      "speaker": "narration",
+      "text": "예수께서 즉시 제자들을 재촉하사 자기가 무리를 보내는 동안에 배를 타고 앞서 건너편으로 가게 하시고 (마 14:22)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_02",
+      "speaker": "john",
+      "text": "베드로 형님! 주님이 우리 먼저 건너편으로 가 있으래요.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_03",
+      "speaker": "matthew",
+      "text": "오천 명이 먹고도 남은 게 열두 바구니일세. 내가 세 번이나 셌어.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_04",
+      "speaker": "peter",
+      "text": "보리떡 다섯 개로 시작했는데… 아직도 믿기지가 않는군.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_05",
+      "speaker": "john",
+      "text": "그런데 노가 안 보여요! 아까 아이들이 들고 뛰어다니던데.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_06",
+      "speaker": "matthew",
+      "text": "해 지기 전에 떠나야 하네. 노 두 자루를 찾아오고, 밧줄도 풀어 주게.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_10",
+      "speaker": "peter",
+      "text": "하나 찾았다.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_11",
+      "speaker": "john",
+      "text": "하나 더요! 아이들이 바위 쪽으로 뛰어가던데요?",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_12",
+      "speaker": "matthew",
+      "text": "그물 더미 밑도 들춰 보게.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_13",
+      "speaker": "john",
+      "text": "노 두 자루 다 있어요!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_14",
+      "speaker": "matthew",
+      "text": "노부터 싣고 밧줄을 풀게. 안 그러면 배만 떠내려가네.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_15",
+      "speaker": "matthew",
+      "text": "이제 밧줄일세. 어부 매듭이라 단단할 걸세.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_16",
+      "speaker": "peter",
+      "text": "끄응… 내가 묶었지만 단단하군!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_17",
+      "speaker": "peter",
+      "text": "풀렸다!",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_18",
+      "speaker": "matthew",
+      "text": "가는 길에 먹을 것도 챙겨야지. 잘했네.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_20",
+      "speaker": "john",
+      "text": "다 됐어요! 형님, 어서 타요!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_21",
+      "speaker": "matthew",
+      "text": "해가 지네. 서두르세.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_22",
+      "speaker": "peter",
+      "text": "좋아, 건너편까지 단숨에 가자!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_23",
+      "speaker": "narration",
+      "text": "무리를 보내신 후에 기도하러 따로 산에 올라가시니라 저물매 거기 혼자 계시더니 (마 14:23)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S0_30",
+      "speaker": "john",
+      "text": "사람들이 집으로 돌아가요. 다들 배불리 먹어서 얼굴이 밝네요.",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_31",
+      "speaker": "matthew",
+      "text": "주님은 따로 기도하러 산에 오르신다 하셨지. (마 14:23)",
+      "mode": "bark"
+    },
+    {
+      "id": "S0_32",
+      "speaker": "peter",
+      "text": "저 산에서 바람이 내리치면 이 호수는 순식간에 뒤집히지. 오늘 구름이 수상한데…",
+      "mode": "bark"
+    }
+  ],
+  "hints": [
+    {
+      "id": "T0-1",
+      "text": "왼쪽 스틱을 밀어 갈 곳을 가리키고, 놓으면 그곳으로 이동해요. 오른쪽 스틱으로 방향을 돌려요",
+      "desktop": "WASD",
+      "icon": "stick"
+    },
+    {
+      "id": "T0-2",
+      "text": "그립을 쥐어 노를 잡으세요. 쥔 채로 들고 다닐 수 있어요",
+      "desktop": "E",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-3",
+      "text": "배 안의 빛나는 자리에 노를 가져다 대고 그립을 놓으세요",
+      "desktop": "",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-4",
+      "text": "매듭을 잡고 바깥쪽으로 세게 당기세요 (3번)",
+      "desktop": "",
+      "icon": "grip"
+    },
+    {
+      "id": "T0-5",
+      "text": "배를 가리키고 트리거를 당겨 배에 오르세요",
+      "desktop": "배 클릭",
+      "icon": "trigger"
+    },
+    {
+      "id": "INFO-galilee",
+      "text": "갈릴리 바다는 해수면보다 약 200 m 낮은 호수예요. 둘레의 산에서 찬 바람이 내리치면 갑자기 풍랑이 일어요.",
+      "desktop": "",
+      "icon": "button"
+    }
+  ]
+}
