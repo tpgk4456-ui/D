@@ -72,6 +72,7 @@ namespace EyesOnTheLight.Flow
             var walking = FindAnyObjectByType<WalkOnWaterDirector>();
             if (walking == null || walking.HasArrived) return false;
             SkipDialogue();
+            walking.spawner.DebugCompleteWalk();
             var player = walking.player;
             Vector3 delta = player.Forward * -3f + walking.lightTarget.position - player.head.position;
             delta.y = 0f;

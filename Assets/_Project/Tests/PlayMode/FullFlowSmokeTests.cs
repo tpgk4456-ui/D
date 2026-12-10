@@ -92,8 +92,10 @@ namespace EyesOnTheLight.Tests
             Assert.That(RunStats.Current.Time, Is.EqualTo(runTime));
             Assert.That(boat.boom.Phase, Is.EqualTo(phase));
             SkipAndAssertClosed();
-            boat.storm.approachDuration = 0.01f;
+            boat.storm.timeout = 0f; // This flow test drives the separately tested reveal clock.
             Assert.That(DebugSceneControls.CompleteObjective(), Is.True);
+            boat.storm.Step(0.01f);
+            boat.storm.Step(LightRevealModel.FadeSeconds + LightRevealModel.ApproachSeconds);
             yield return Until(() => boat.Story.Dialogue.IsOpen, "S1 light dialogue opened");
             Assert.That(boat.storm.CanChooseLight, Is.False);
             SkipAndAssertClosed();

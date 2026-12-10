@@ -25,7 +25,7 @@ namespace EyesOnTheLight.Flow
         private ShoreSceneController shore;
         private ShoreItem[] items;
         private BoatProgress progress;
-        private BailingController bail;
+        private BalanceController balance;
         private RollingBarrel barrel;
         private StormEvents storm;
         private SwingingBoom boom;
@@ -64,7 +64,7 @@ namespace EyesOnTheLight.Flow
             shore = FindAnyObjectByType<ShoreSceneController>();
             items = FindObjectsByType<ShoreItem>(FindObjectsInactive.Include);
             progress = FindAnyObjectByType<BoatProgress>();
-            bail = FindAnyObjectByType<BailingController>();
+            balance = FindAnyObjectByType<BalanceController>();
             barrel = FindAnyObjectByType<RollingBarrel>();
             storm = FindAnyObjectByType<StormEvents>();
             boom = FindAnyObjectByType<SwingingBoom>();
@@ -104,9 +104,8 @@ namespace EyesOnTheLight.Flow
                 { Show(desktop ? "control_click" : "control_hand", "prompt_block_barrel"); return; }
                 if (boom != null && !boom.Paused && boom.Phase != BoomPhase.Waiting)
                 { Show(desktop ? "control_ctrl" : "control_body", "prompt_duck"); return; }
-                if (bail != null && bail.Unlocked && bail.Model.Level > 0f && !bail.DesktopBusy && bail.grab != null
-                    && (desktop ? !bail.grab.isSelected : bail.grab.isHovered || bail.grab.isSelected))
-                { Show(desktop ? "control_b" : bail.grab.isSelected ? "control_hand" : "control_grip", "prompt_bail"); return; }
+                if (balance != null && balance.MissionActive)
+                { Show(desktop ? "control_qe" : "control_body", "prompt_balance"); return; }
                 if (!progress.Model.HasReachedGoal && (storm == null || !storm.LightRevealed))
                 {
                     if (desktop && progress.allowKeyboardDebug) Show("control_r", "prompt_row");

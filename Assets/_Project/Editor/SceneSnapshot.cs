@@ -185,12 +185,13 @@ namespace EyesOnTheLight.EditorTools
                     .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
                     .Single(t => t.name == "Jesus Light Target");
                 light.gameObject.SetActive(true);
+                light.GetComponent<Boat.BoatLightReveal>()?.Apply(1f, 1f);
                 story.PlaySequence(new[] { "S1_33" });
                 story.Dialogue.Advance();
                 story.Dialogue.RefreshPresentation();
                 Save("S1_light_dialogue.png", camera);
                 light.position = camera.transform.position
-                    + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * 12f;
+                    + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * Boat.LightRevealModel.StopDistance;
                 story.Dialogue.Cancel();
                 story.Hints.ShowOnce("T3");
                 story.Hints.RefreshPresentation();

@@ -5,14 +5,17 @@ using UnityEngine;
 
 namespace EyesOnTheLight.Flow
 {
+    [DefaultExecutionOrder(200)]
     public sealed class WalkOnWaterDirector : MonoBehaviour
     {
         public PlayerContext player = new PlayerContext();
         public ObstacleSpawner spawner;
         public Transform lightTarget;
         public SceneFlow flow;
-        public float lightDistance = 60f;
+        public const float DefaultLightDistance = 110f;
+        public float lightDistance = DefaultLightDistance;
         public float reachDistance = 1.5f;
+        public float nearLightDistance = 12f;
         public bool playOnStart = true;
         public bool HasArrived { get; private set; }
         public WalkingStoryController story;
@@ -24,9 +27,10 @@ namespace EyesOnTheLight.Flow
         private List<StageSection> ownedSections;
         private GameObject ownedTarget;
         private bool playing;
+        private bool initialized;
 
         public void Init(PlayerContext context, ObstacleSpawner obstacleSpawner = null,
-            SceneFlow sceneFlow = null, Transform target = null, float distance = 60f)
+            SceneFlow sceneFlow = null, Transform target = null, float distance = DefaultLightDistance)
         {
             if (context == null || context.head == null || context.originRoot == null)
                 throw new ArgumentException("Walking requires a head and originRoot.", nameof(context));
@@ -55,15 +59,23 @@ namespace EyesOnTheLight.Flow
             if (spawner == null) spawner = gameObject.AddComponent<ObstacleSpawner>();
             spawner.playOnStart = false;
             spawner.driveRunTimer = false;
-            ownedSections = DefaultStageFactory.Create();
-            spawner.Init(player, ownedSections);
+            // Generated/Stages is the authored source in built scenes. Only standalone rigs need
+            // transient defaults; never replace the builder's assets at runtime.
+            if (spawner.sections.Count == 0 || spawner.sections.Exists(section => section == null))
+            {
+                ownedSections = DefaultStageFactory.Create();
+                spawner.Init(player, ownedSections);
+            }
+            else spawner.Init(player);
+            spawner.ConfigureWalkProgress(player.head.position, lightTarget.position);
             HasArrived = false;
+            initialized = true;
         }
 
         private void Start()
         {
             if (!playOnStart || playing) return;
-            if (ownedSections == null) Init(player, spawner, flow, lightTarget, lightDistance);
+            if (!initialized) Init(player, spawner, flow, lightTarget, lightDistance);
             if (story != null) story.BeginOpening();
             else Begin();
         }
@@ -71,12 +83,13 @@ namespace EyesOnTheLight.Flow
         public void Begin()
         {
             if (playing) return;
-            if (ownedSections == null) Init(player, spawner, flow, lightTarget, lightDistance);
+            if (!initialized) Init(player, spawner, flow, lightTarget, lightDistance);
             if (flow == null) flow = SceneFlow.EnsureInstance();
             HasArrived = false;
             nearLight = false;
-            spawner.Play(false);
             playing = true;
+            spawner.Paused = Paused;
+            spawner.Play(false);
         }
 
         private void Update() => Step(Time.deltaTime);
@@ -86,15 +99,18 @@ namespace EyesOnTheLight.Flow
             // Continue timing after Arrival's schedule ends if the player still needs to reach the light.
             RunStats.Current.Tick(dt);
             OnRunStep?.Invoke(dt);
-            if (!nearLight && IsWithinReach(player.head.position, lightTarget.position, 8f))
+            bool finalApproach = spawner.RequiredEncountersComplete
+                && spawner.CurrentSectionIndex >= spawner.sections.Count - 1;
+            if (finalApproach && !nearLight && IsWithinReach(player.head.position, lightTarget.position, nearLightDistance))
             {
                 nearLight = true;
                 OnNearLight?.Invoke();
             }
-            if (!IsWithinReach(player.head.position, lightTarget.position, reachDistance)) return;
+            if (!finalApproach || !IsWithinReach(player.head.position, lightTarget.position, reachDistance)) return;
             HasArrived = true;
             OnArrived?.Invoke();
             playing = false;
+            initialized = false;
             spawner.Stop();
             RunStats.Current.StopTimer();
             RunStats.Current.Dispose();
@@ -110,6 +126,7 @@ namespace EyesOnTheLight.Flow
         public void Stop()
         {
             playing = false;
+            initialized = false;
             if (spawner != null) spawner.Stop();
             if (ownedSections != null)
             {

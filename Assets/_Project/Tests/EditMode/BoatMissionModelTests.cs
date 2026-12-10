@@ -6,66 +6,118 @@ namespace EyesOnTheLight.Tests
     public sealed class BoatMissionModelTests
     {
         [Test]
-        public void BailingRisesAtDesignRatePausesAndClamps()
+        public void BalanceUnlocksAtMidpointOr38UnpausedSecondsAndWavesGrowInThreePhases()
         {
-            var water = new BailingModel();
-            water.Tick(10f);
-            Assert.That(water.Level, Is.EqualTo(0.12f).Within(0.000001f));
-            water.Tick(50f, true);
-            water.Tick(float.NaN); water.Tick(float.PositiveInfinity); water.Tick(-10);
-            Assert.That(water.Level, Is.EqualTo(0.12f).Within(0.000001f));
-            water.Tick(1000f);
-            Assert.That(water.Level, Is.EqualTo(1f));
-            water.SetLevel(-1f);
-            Assert.That(water.Level, Is.Zero);
+            var balance = new BalanceModel();
+            balance.Tick(100f, 0f, paused: true);
+            balance.Tick(37f, 0f);
+            Assert.That(balance.Unlocked, Is.False);
+            balance.Tick(1.1f, 0f);
+            Assert.That(balance.Phase, Is.EqualTo(1));
+            float first = balance.WaveAmplitude;
+            balance.Tick(5f, 0f);
+            Assert.That(balance.Phase, Is.EqualTo(2));
+            Assert.That(balance.WaveAmplitude, Is.GreaterThan(first));
+            balance.Tick(5f, 0f);
+            Assert.That(balance.Phase, Is.EqualTo(3));
+            Assert.That(balance.WaveAmplitude, Is.EqualTo(12f));
+            var early = new BalanceModel();
+            early.Tick(0.02f, 0f, 0.45f);
+            Assert.That(early.Active, Is.True);
         }
 
         [Test]
-        public void EfficiencyIsFlatUntilPointThreeAndFallsToPointSixFiveAtFullWater()
+        public void CorrectCounterLeanReducesRollAndTwelveCumulativeSafeSecondsCompletes()
         {
-            var water = new BailingModel();
-            Assert.That(water.Efficiency, Is.EqualTo(1f));
-            water.SetLevel(0.3f);
-            Assert.That(water.Efficiency, Is.EqualTo(1f).Within(0.000001f));
-            water.SetLevel(0.65f);
-            Assert.That(water.Efficiency, Is.EqualTo(0.825f).Within(0.000001f));
-            water.SetLevel(1f);
-            Assert.That(water.Efficiency, Is.EqualTo(0.65f));
-            var rowing = new RowingModel(0.2f) { Efficiency = water.Efficiency };
-            rowing.AddPull(2f, 1f);
-            Assert.That(rowing.Progress, Is.EqualTo(0.265f).Within(0.000001f));
-            rowing.Tick(1f, keyboardDebug: true);
-            Assert.That(rowing.Progress, Is.EqualTo(0.31f).Within(0.000001f));
-        }
-
-        [Test]
-        public void ScoopRequiresWaterAndOneFillRemovesExactlyOneToss()
-        {
-            var water = new BailingModel();
-            Assert.That(water.Fill(), Is.False);
-            Assert.That(water.Toss(), Is.False);
-            water.SetLevel(0.5f);
-            Assert.That(water.Fill(), Is.True);
-            Assert.That(water.Fill(), Is.False);
-            Assert.That(water.Level, Is.EqualTo(0.5f));
-            Assert.That(water.Toss(), Is.True);
-            Assert.That(water.Level, Is.EqualTo(0.35f).Within(0.000001f));
-            Assert.That(water.Toss(), Is.False);
-            water.SetLevel(0.01f); water.Fill(); water.Toss();
-            Assert.That(water.Level, Is.Zero);
-        }
-
-        [Test]
-        public void StartingFloodEmptiesInSixTossesIncludingContinuedIngress()
-        {
-            var water = new BailingModel(BailingModel.MissionStartLevel);
-            int tosses = 0;
-            while (water.Level > 0f && tosses < 10)
+            var idle = new BalanceModel();
+            var balanced = new BalanceModel();
+            double idleRoll = 0, balancedRoll = 0;
+            for (int i = 0; i < 600; i++)
             {
-                water.Tick(0.7f); water.Fill(); water.Toss(); tosses++;
+                idle.Tick(0.02f, 0f, 0.45f);
+                balanced.Tick(0.02f, balanced.DisturbanceDegrees / 12f, 0.45f);
+                idleRoll += System.Math.Abs(idle.RollDegrees);
+                balancedRoll += System.Math.Abs(balanced.RollDegrees);
             }
-            Assert.That(tosses, Is.EqualTo(6));
-            Assert.That(water.Level, Is.Zero);
+            Assert.That(balancedRoll, Is.LessThan(idleRoll * 0.2));
+            balanced.Tick(0.02f, balanced.DisturbanceDegrees / 12f);
+            Assert.That(balanced.SafeSeconds, Is.EqualTo(12f).Within(0.0001f));
+            Assert.That(balanced.Completed, Is.True);
+            Assert.That(balanced.Active, Is.False);
+        }
+
+        [Test]
+        public void UnsafeTimeRetainsSafeProgressAndSplashTemporarilySlowsRowingWithoutLockout()
+        {
+            var balance = new BalanceModel();
+            balance.Tick(2f, 0f, 0.45f);
+            float safe = balance.SafeSeconds;
+            // Lean with the tilt to provoke a sustained rail splash.
+            for (int i = 0; i < 400 && balance.Splashes == 0; i++)
+                balance.Tick(0.02f, balance.DisturbanceDegrees >= 0f ? -1f : 1f);
+            Assert.That(balance.Splashes, Is.GreaterThan(0));
+            Assert.That(balance.SafeSeconds, Is.GreaterThanOrEqualTo(safe));
+            Assert.That(balance.Efficiency, Is.EqualTo(0.65f));
+            var rowing = new RowingModel(0.2f) { Efficiency = balance.Efficiency };
+            rowing.AddPull(2f, 1f);
+            Assert.That(rowing.Progress, Is.EqualTo(0.265f).Within(0.00001f));
+            for (int i = 0; i < 200; i++) balance.Tick(0.02f, balance.DisturbanceDegrees / 12f);
+            Assert.That(balance.Efficiency, Is.EqualTo(1f));
+            for (int i = 0; i < 1000 && !balance.Completed; i++) balance.Tick(0.02f, balance.DisturbanceDegrees / 12f);
+            Assert.That(balance.Completed, Is.True);
+            Assert.That(System.Math.Abs(balance.RollDegrees), Is.LessThanOrEqualTo(BalanceModel.MaxRoll));
+        }
+
+        [Test]
+        public void DialogueFreezesWaveRollSafeTimeAndPenaltyAndInvalidInputsAreIgnored()
+        {
+            var balance = new BalanceModel();
+            balance.Tick(2f, -1f, 0.45f);
+            float roll = balance.RollDegrees, safe = balance.SafeSeconds, time = balance.ActiveSeconds;
+            float penalty = balance.PenaltyRemaining;
+            balance.Tick(100f, 1f, paused: true);
+            balance.Tick(float.NaN, 1f); balance.Tick(float.PositiveInfinity, 1f); balance.Tick(-1f, 1f);
+            Assert.That(balance.RollDegrees, Is.EqualTo(roll));
+            Assert.That(balance.SafeSeconds, Is.EqualTo(safe));
+            Assert.That(balance.ActiveSeconds, Is.EqualTo(time));
+            Assert.That(balance.PenaltyRemaining, Is.EqualTo(penalty));
+        }
+
+        [Test]
+        public void LightIsInvisibleAt120MetresFadesBeforeApproachingAndNeverComesInside28Metres()
+        {
+            var light = new LightRevealModel();
+            Assert.That(light.Distance, Is.EqualTo(120f));
+            Assert.That(light.Brightness, Is.Zero);
+            Assert.That(light.FigureOpacity, Is.Zero);
+            light.Tick(0.05f);
+            Assert.That(light.Brightness, Is.LessThan(0.001f));
+            Assert.That(light.Distance, Is.EqualTo(120f));
+            light.Tick(3.45f);
+            Assert.That(light.Brightness, Is.EqualTo(0.5f).Within(0.001f));
+            light.Tick(3.5f);
+            Assert.That(light.Brightness, Is.EqualTo(1f));
+            Assert.That(light.Distance, Is.EqualTo(120f));
+            light.Tick(7f);
+            Assert.That(light.Distance, Is.EqualTo(74f).Within(0.001f));
+            Assert.That(light.FigureOpacity, Is.Zero);
+            light.Tick(7f);
+            Assert.That(light.Arrived, Is.True);
+            Assert.That(light.Distance, Is.EqualTo(28f));
+            Assert.That(light.FigureOpacity, Is.EqualTo(1f));
+            light.Tick(1000f);
+            Assert.That(light.Distance, Is.EqualTo(28f));
+        }
+
+        [Test]
+        public void RevealClockPausesAndRejectsInvalidTime()
+        {
+            var light = new LightRevealModel();
+            light.Tick(1f);
+            float brightness = light.Brightness;
+            light.Tick(100f, true); light.Tick(float.NaN); light.Tick(float.PositiveInfinity); light.Tick(-1f);
+            Assert.That(light.Brightness, Is.EqualTo(brightness));
+            Assert.That(light.Distance, Is.GreaterThanOrEqualTo(50f));
         }
 
         [Test]

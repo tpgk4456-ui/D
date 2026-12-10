@@ -34,6 +34,17 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
+        public void ProgressSectionsCoverTheWalkAndRequireEveryTypeBeforeFinalApproach()
+        {
+            Assert.That(sections.Select(s => s.startProgress), Is.EqualTo(new[] { 0f, 0.12f, 0.35f, 0.60f, 0.85f }));
+            Assert.That(sections.Select(s => s.endProgress), Is.EqualTo(new[] { 0.12f, 0.35f, 0.60f, 0.85f, 1f }));
+            var required = sections.SelectMany(s => s.pattern.entries).Where(e => e.required).ToArray();
+            Assert.That(required.Select(e => e.type), Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+            Assert.That(sections[3].pattern.entries.First().required, Is.True, "WaveWall precedes Arrival");
+            Assert.That(sections[4].pattern.entries, Is.Empty);
+        }
+
+        [Test]
         public void PracticeHasExactlyOneFloatingDebris()
         {
             Assert.That(sections[0].pattern.entries.Select(e => e.type), Is.EqualTo(new[] { ObstacleType.FloatingDebris }));

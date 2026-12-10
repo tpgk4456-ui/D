@@ -16,6 +16,7 @@ MonoBehaviour:
   - time: 5
     type: 4
     side: 2
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -27,6 +28,7 @@ MonoBehaviour:
   - time: 23
     type: 4
     side: 2
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -49,4 +51,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: WaveWall
   duration: 40
+  startProgress: 0.6
+  endProgress: 0.85
   pattern: {fileID: -617388002868490903}

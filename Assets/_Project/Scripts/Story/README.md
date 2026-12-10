@@ -195,10 +195,11 @@ Rendering and full EditMode/PlayMode execution remain orchestrator checks.
 ## Boat missions and audio (Task 16)
 
 Both S1 language resources now include S1_40-42, S1_50-52, T1b and T1c, exactly matching
-the approved scripts. RollingBarrel and BailingController use the shared rowing pause
+the approved scripts. RollingBarrel and BalanceController use the shared rowing pause
 state, so the opening dialogue and light reveal pause their clocks, motion and interaction.
-First barrel/block/hit and first water/half-full/first toss use BarkOnce; first barrel
-resolution completes T1c and the first toss completes T1b. The light reveal clears
+First barrel/block/hit and balance start/splash/success use BarkOnce; first barrel
+resolution completes T1c and twelve cumulative safe seconds complete T1b. The barrel is
+secured during balance to avoid conflicting lean cues. The light reveal clears
 both hints along with the existing rowing/boom hints.
 
 Dialogue page advances, promoted hints and completed quests use GameAudio's 2D UI cues.

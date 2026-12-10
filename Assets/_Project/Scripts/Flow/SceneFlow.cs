@@ -12,6 +12,8 @@ namespace EyesOnTheLight.Flow
         public static SceneFlow Instance { get; private set; }
         [Min(0f)] public float fadeDuration = 0.6f;
         public bool IsTransitioning => state.IsTransitioning;
+        public float FadeAlpha => alpha;
+        public bool FadeVisible => fadeObject != null && fadeObject.activeInHierarchy;
         private readonly SceneTransitionState state = new SceneTransitionState();
         private GameObject fadeObject;
         private Material fadeMaterial;
@@ -68,6 +70,9 @@ namespace EyesOnTheLight.Flow
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (scene.name == SceneNames.S1_Boat) RunStats.Reset();
+            // Direct loads (including returning to S0) must not inherit a previous blackout.
+            // Transition() owns alpha while a real transition is in flight.
+            if (!IsTransitioning) SetAlpha(0f);
             // Exceptions escaping a sceneLoaded subscriber also prevent later subscribers running.
             // Keep each setup step independent, including when a renderer/driver fails in a player.
             TryAttachFade(Camera.main);

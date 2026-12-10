@@ -53,14 +53,13 @@
   "section_WaveWall": "파도 벽",
   "section_Arrival": "도달",
   "section_DebrisField": "잔해 지대",
-  "desktop_boat_tasks": "\nB 길게: 양동이로 물 퍼내기\nQ / E: 통 피하기, 클릭: 막기",
+  "desktop_boat_tasks": "\nQ / E: 기울어진 반대쪽으로 균형 잡기\n안전 구간에서 누적 12초 유지\n클릭: 통 막기 (균형 미션 밖에서)",
   "title_korean": "빛을 바라보라",
   "title_scripture": "마태복음 14:22–33",
   "title_controls_desktop": "클릭하여 선택",
   "title_controls_vr": "가리킨 뒤 트리거로 선택",
   "controls_tag": "F1 조작법",
   "control_e": "E",
-  "control_b": "B",
   "control_r": "R",
   "control_space": "Space",
   "control_click": "클릭",
@@ -73,7 +72,6 @@
   "prompt_place_boat": "배에 싣기",
   "prompt_pull_rope": "밧줄 당기기",
   "prompt_board": "배에 타기",
-  "prompt_bail": "물 퍼내기",
   "prompt_block_barrel": "통 막기",
   "prompt_choose_light": "빛 선택하기",
   "prompt_row": "노 젓기",
@@ -85,5 +83,8 @@
   "control_body": "몸",
   "prompt_duck": "숙이기",
   "prompt_lean_right": "오른쪽으로 기울이기",
-  "prompt_lean_left": "왼쪽으로 기울이기"
+  "prompt_lean_left": "왼쪽으로 기울이기",
+  "control_qe": "Q / E",
+  "prompt_balance": "균형 잡기",
+  "balance_gauge": "균형 {0}/3   안전 {1}/{2}초"
 }

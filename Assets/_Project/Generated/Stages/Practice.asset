@@ -16,6 +16,7 @@ MonoBehaviour:
   - time: 5
     type: 0
     side: 2
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -38,4 +39,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: Practice
   duration: 40
+  startProgress: 0
+  endProgress: 0.12
   pattern: {fileID: -831003446542630326}

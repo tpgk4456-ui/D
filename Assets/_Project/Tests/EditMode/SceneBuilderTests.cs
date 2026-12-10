@@ -92,8 +92,10 @@ namespace EyesOnTheLight.Tests
             // Water is a Blender model with the shared vertex-colour material.
             var water = All<MeshRenderer>().Where(r => r.transform.root.name.StartsWith("Water (")).ToArray();
             Assert.That(water, Is.Not.Empty);
-            Assert.That(water.All(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == "EyesOnTheLight/VertexColorLowPoly"),
-                Is.True);
+            // S1 clips the lake inside the rolling hull with a masked variant of the same vertex-colour look.
+            string waterShader = index == 1 ? "EyesOnTheLight/BoatMaskedWater" : "EyesOnTheLight/VertexColorLowPoly";
+            Assert.That(water.All(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == waterShader
+                && AssetDatabase.Contains(r.sharedMaterial)), Is.True);
             Assert.That(All<EditorOnlySimulator>(), Has.Length.EqualTo(1));
             Assert.That(All<SceneFlow>().Length, Is.EqualTo(index == 0 ? 1 : 0));
         }
@@ -132,9 +134,14 @@ namespace EyesOnTheLight.Tests
             Assert.That(gauge.lightTarget, Is.Not.Null);
             Assert.That(sink.lightTarget, Is.SameAs(gauge.lightTarget));
             Assert.That(Vector3.ProjectOnPlane(gauge.lightTarget.position - origin.transform.position, Vector3.up).magnitude,
-                Is.EqualTo(60f).Within(0.01f));
+                Is.InRange(100f, 120f));
             Assert.That(director.lightTarget, Is.SameAs(gauge.lightTarget));
             Assert.That(director.spawner, Is.SameAs(spawner));
+            Assert.That(director.lightDistance, Is.InRange(100f, 120f));
+            Assert.That(director.nearLightDistance, Is.EqualTo(12f));
+            Assert.That(origin.Camera.farClipPlane, Is.GreaterThanOrEqualTo(1400f));
+            Assert.That(RenderSettings.fogDensity, Is.LessThanOrEqualTo(0.0045f));
+            Assert.That(arm.walkScale, Is.EqualTo(0.8f));
             foreach (var context in new[] { director.player, spawner.player })
             {
                 Assert.That(context.head, Is.SameAs(gauge.head));
@@ -148,6 +155,13 @@ namespace EyesOnTheLight.Tests
             }
             Assert.That(spawner.playOnStart, Is.False);
             Assert.That(spawner.sections, Has.Count.EqualTo(5));
+            Assert.That(spawner.sections.Select(section => section.startProgress),
+                Is.EqualTo(new[] { 0f, 0.12f, 0.35f, 0.60f, 0.85f }));
+            Assert.That(spawner.sections.Select(section => section.endProgress),
+                Is.EqualTo(new[] { 0.12f, 0.35f, 0.60f, 0.85f, 1f }));
+            Assert.That(spawner.sections.SelectMany(section => section.pattern.entries)
+                .Where(entry => entry.required).Select(entry => entry.type),
+                Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
             foreach (var section in spawner.sections)
             {
                 Assert.That(AssetDatabase.Contains(section), Is.True);
@@ -268,7 +282,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(One<ShoreKnot>().stake, Is.SameAs(shore.stake));
             Assert.That(shore.stake.Find("Stake"), Is.Not.Null);
             Assert.That(shore.stake.Find("Coil"), Is.Not.Null);
-            Assert.That(shore.bowLine.positionCount, Is.EqualTo(3));
+            Assert.That(shore.bowLine.positionCount, Is.EqualTo(ShoreMooringRope.SegmentCount));
             Assert.That(One<ShoreBoat>().colliders, Is.Not.Empty);
             Assert.That(All<ShoreDisciple>(), Has.Length.EqualTo(2));
             Assert.That(All<ShoreLookPoint>().Select(p => p.barkId), Is.EquivalentTo(new[] { "S0_30", "S0_31", "S0_32" }));
@@ -568,11 +582,11 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void WalkingHaloReadsAtSevenDegreesAndColumnIsVerticalWhileTargetStaysAtSixtyMeters()
+        public void WalkingHaloReadsAtSevenDegreesAndColumnIsVerticalAtOneHundredTenMeters()
         {
             Open(2);
             var target = One<WindUpGauge>().lightTarget;
-            Assert.That(target.position, Is.EqualTo(new Vector3(0f, 1.7f, 60f)));
+            Assert.That(target.position, Is.EqualTo(new Vector3(0f, 1.7f, 110f)));
             SceneSnapshot.PrepareForCapture(One<XROrigin>().Camera);
             var halo = target.Find("Soft Cream Halo");
             float distance = Vector3.Distance(One<XROrigin>().Camera.transform.position, halo.position);
@@ -594,8 +608,8 @@ namespace EyesOnTheLight.Tests
             Assert.That(column.GetComponent<Billboard>().yAxisOnly, Is.True);
             var bounds = column.GetComponent<Renderer>().bounds;
             Assert.That(bounds.min.y, Is.EqualTo(0f).Within(0.01f));
-            Assert.That(bounds.max.y, Is.InRange(35f, 50f));
-            Assert.That(bounds.size.x, Is.LessThanOrEqualTo(3f));
+            Assert.That(bounds.max.y, Is.InRange(75f, 80f));
+            Assert.That(bounds.size.x, Is.LessThanOrEqualTo(5.6f));
             Assert.That(column.GetComponentsInChildren<Collider>(), Is.Empty);
             var material = column.GetComponent<Renderer>().sharedMaterial;
             Assert.That(material.GetFloat("_DstBlend"), Is.EqualTo((float)BlendMode.One));
@@ -623,8 +637,8 @@ namespace EyesOnTheLight.Tests
             Assert.That(bounds.max.y, Is.EqualTo(0.06f).Within(0.001f));
             Assert.That(bounds.min.z, Is.GreaterThan(camera.transform.position.z));
             Assert.That(bounds.max.z, Is.EqualTo(target.position.z).Within(0.001f));
-            Assert.That(bounds.size.z, Is.InRange(25f, 40f));
-            Assert.That(bounds.size.x, Is.LessThanOrEqualTo(3f));
+            Assert.That(bounds.size.z, Is.InRange(60f, 70f));
+            Assert.That(bounds.size.x, Is.LessThanOrEqualTo(5.6f));
             Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
             Assert.That(renderer.receiveShadows, Is.False);
             var material = renderer.sharedMaterial;
@@ -693,7 +707,7 @@ namespace EyesOnTheLight.Tests
                 if (scene == 1)
                 {
                     target.position = camera.transform.position
-                        + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * 12f;
+                        + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * LightRevealModel.StopDistance;
                     Assert.DoesNotThrow(() => SceneSnapshot.VerifyStoryText(camera, "approached light dialogue"));
                 }
                 story.Dialogue.Cancel();
@@ -815,7 +829,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void BuiltBoatHasGrabScoopWaterHandBlockersBarrelAndCreak()
+        public void BuiltBoatHasBalanceGaugeSprayHandBlockersBarrelAndCreak()
         {
             Open(1);
             var barrel = One<RollingBarrel>();
@@ -827,31 +841,34 @@ namespace EyesOnTheLight.Tests
             Assert.That(All<HandDeflector>().Length, Is.EqualTo(2));
             Assert.That(All<BarrelContact>().Length, Is.EqualTo(1));
             Assert.That(One<SwingingBoom>().creak.clip.name, Is.EqualTo("boom_creak"));
-            var bailing = One<BailingController>();
-            Assert.That(bailing.progress, Is.SameAs(barrel.progress));
-            Assert.That(bailing.water, Is.Not.Null);
-            Assert.That(bailing.grab.GetComponent<Rigidbody>().isKinematic, Is.True);
-            Assert.That(bailing.grab.throwOnDetach, Is.False);
-            Assert.That(bailing.scoopWater.gameObject.activeSelf, Is.False);
-            Assert.That(bailing.splash, Is.Not.Null);
+            var balance = One<BalanceController>();
+            Assert.That(balance.progress, Is.SameAs(barrel.progress));
+            Assert.That(balance.rocker, Is.SameAs(barrel.rocker));
+            Assert.That(barrel.balance, Is.SameAs(balance));
+            Assert.That(balance.gauge, Is.Not.Null);
+            Assert.That(balance.safeZone, Is.Not.Null);
+            Assert.That(balance.splash, Is.Not.Null);
+            Assert.That(balance.rocker.stableRig, Is.SameAs(One<XROrigin>().transform));
+            Assert.That(All<Transform>().Any(t => t.name.Contains("Bucket") || t.name.Contains("Bailing") || t.name == "Water Inside Hull"), Is.False);
+
         }
 
         [Test]
-        public void BoatMissionsPauseTheirTimersMotionAndDesktopTossDuringDialogue()
+        public void BoatMissionsPauseTheirTimersMotionAndSafeTimeDuringDialogue()
         {
             Open(1);
             var progress = One<BoatProgress>();
             var barrel = One<RollingBarrel>();
-            var bailing = One<BailingController>();
+            var balance = One<BalanceController>();
             var rocker = One<BoatRocker>();
             var story = StoryDirector.Instance;
             story.LoadScene("S1", One<XROrigin>().Camera.transform);
-            barrel.Initialize(); bailing.Initialize(); rocker.Configure(rocker.boat);
+            barrel.Initialize(); balance.Initialize(); rocker.Configure(rocker.boat);
             progress.Model.SetProgress(0.5f);
             progress.Model.Paused = true;
-            barrel.Step(100f); bailing.Step(100f);
+            barrel.Step(100f); balance.Step(100f);
             Assert.That(barrel.IsRolling, Is.False);
-            Assert.That(bailing.Unlocked, Is.False);
+            Assert.That(balance.Unlocked, Is.False);
             progress.Model.Paused = false;
             barrel.Step(29f);
             rocker.Step(0.5f); // Roll crosses 2 degrees, after 30 seconds of actual play.
@@ -868,21 +885,21 @@ namespace EyesOnTheLight.Tests
             Assert.That(progress.Progress, Is.EqualTo(0.5f));
             Assert.That(barrel.IsRolling, Is.False);
 
-            bailing.Step(40f); bailing.Model.SetLevel(0.5f);
-            Assert.That(bailing.BeginDesktopBail(), Is.True);
-            bailing.Step(0.3f);
-            Assert.That(bailing.Model.Filled, Is.True);
-            float level = bailing.Model.Level;
+            balance.Step(0.1f); // 50% progress unlocks the balance mission.
+            Assert.That(balance.Unlocked, Is.True);
+            barrel.Step(50f);
+            Assert.That(barrel.IsRolling, Is.False, "Barrel stays secured during the balance mission");
+            Assert.That(barrel.visual.gameObject.activeSelf, Is.False);
+            float safe = balance.Model.SafeSeconds, roll = balance.Model.RollDegrees;
             progress.Model.Paused = true;
-            bailing.Step(100f);
-            Assert.That(bailing.DesktopBusy, Is.True);
-            Assert.That(bailing.Model.Level, Is.EqualTo(level));
+            balance.Step(100f); rocker.Step(100f);
+            Assert.That(balance.Model.SafeSeconds, Is.EqualTo(safe));
+            Assert.That(balance.Model.RollDegrees, Is.EqualTo(roll));
             progress.Model.Paused = false;
-            bailing.Step(0.3f);
-            Assert.That(bailing.DesktopBusy, Is.False);
-            Assert.That(bailing.Model.Filled, Is.False);
-            Assert.That(bailing.Model.Level, Is.EqualTo(0.3572f).Within(0.000001f));
-            Assert.That(progress.Model.Efficiency, Is.EqualTo(bailing.Model.Efficiency));
+            balance.Step(1f);
+            Assert.That(balance.Model.ActiveSeconds, Is.GreaterThan(1f));
+            Assert.That(progress.Model.Efficiency, Is.EqualTo(balance.Model.Efficiency));
+
         }
 
         [Test]
@@ -902,7 +919,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(storm.LightRevealed, Is.True);
             for (int step = 0; step <= 30; step++)
             {
-                if (step > 0) storm.Step(0.1f);
+                if (step > 0) storm.Step(0.7f);
                 foreach (float height in new[] { 1.3f, 1.7f, 2f })
                     foreach (float pitch in new[] { -2f, 0f, 2f })
                         foreach (float roll in new[] { -3f, 3f })
@@ -929,24 +946,69 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void HeldBRepeatsAtPointSevenSecondsAndReleaseStopsFurtherTosses()
+        public void S1LakeIsClippedAcrossHullAtMaximumRollAndKeepsExteriorStormShading()
         {
             Open(1);
-            var bail = One<BailingController>();
-            StoryDirector.Instance.LoadScene("S1", One<XROrigin>().Camera.transform);
-            bail.Initialize(); bail.Step(40f);
-            Assert.That(bail.Model.Level, Is.EqualTo(BailingModel.MissionStartLevel));
-            Assert.That(bail.scoop.GetComponent<MeshFilter>().sharedMesh.colors, Is.Not.Empty);
-            Assert.That(bail.grab.attachTransform.name, Is.EqualTo("Bucket Grip"));
-            bail.SetDesktopHeld(true);
-            for (int i = 0; i < 132; i++) bail.Step(0.01f);
-            Assert.That(bail.Model.Level, Is.EqualTo(0.75f + 1.32f * 0.012f - 0.3f).Within(0.00001f), "Two tosses within 1.32 seconds, including float frame boundaries");
-            bail.SetDesktopHeld(false);
-            float level = bail.Model.Level;
-            for (int i = 0; i < 100; i++) bail.Step(0.01f);
-            Assert.That(bail.Model.Level, Is.EqualTo(level + 0.012f).Within(0.00001f));
-            Assert.That(bail.DesktopBusy, Is.False);
-            Assert.That(bail.water.localPosition.y, Is.EqualTo(bail.SurfaceHeight).Within(0.00001f));
+            var mask = One<HullWaterMask>();
+            Assert.That(mask.water, Is.Not.Empty);
+            foreach (var renderer in mask.water)
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("EyesOnTheLight/BoatMaskedWater"));
+            foreach (float roll in new[] { -14f, 0f, 14f })
+                foreach (float pitch in new[] { -2f, 2f })
+                {
+                    mask.boat.rotation = Quaternion.Euler(pitch, 0f, roll);
+                    mask.Apply();
+                    foreach (float z in new[] { -4.5f, -3.1f, 0f, 3.1f, 4.2f })
+                        foreach (float side in new[] { -0.95f, 0f, 0.95f })
+                        {
+                            float x = HullWaterMask.HalfWidth(z) * side;
+                            Vector3 point = mask.boat.TransformPoint(new Vector3(x, 0f, z));
+                            point.y = 0f; // sample the actual lake plane, not the rolled deck
+                            Assert.That(mask.Masks(point), Is.True, $"Lake inside hull at {roll}/{pitch}: {point}");
+                        }
+                    Assert.That(mask.Masks(new Vector3(3f, 0f, 0f)), Is.False);
+                    var block = new MaterialPropertyBlock();
+                    mask.water[0].GetPropertyBlock(block);
+                    Assert.That(block.GetFloat("_HullMaskEnabled"), Is.EqualTo(1f));
+                    Assert.That(block.GetMatrix("_WorldToHull"), Is.EqualTo(mask.boat.worldToLocalMatrix));
+                }
+        }
+
+        [Test]
+        public void S1RevealFadesAtHorizonThenArrivesBeforeDialogueSelectionWithoutPopping()
+        {
+            Open(1);
+            var storm = One<StormEvents>();
+            var target = storm.LightTarget;
+            var visual = target.GetComponent<BoatLightReveal>();
+            Assert.That(visual, Is.Not.Null);
+            Assert.That(target.GetComponent<BeaconFade>(), Is.Null);
+            Assert.That(target.GetComponent<SphereCollider>().radius, Is.GreaterThanOrEqualTo(3f));
+            Assert.That(One<XROrigin>().Camera.farClipPlane, Is.GreaterThan(150f));
+            storm.Init(One<BoatProgress>(), One<BoatProgress>().transform,
+                light: target.GetComponent<XRSimpleInteractable>());
+            storm.StoryControlled = true;
+            storm.timeout = 0f;
+            storm.Step(0.01f);
+            Assert.That(visual.Brightness, Is.Zero);
+            Assert.That(visual.FigureOpacity, Is.Zero);
+            Assert.That(Vector3.Distance(storm.boat.position, target.position), Is.GreaterThan(100f));
+            storm.AllowLightSelection();
+            Assert.That(storm.CanChooseLight, Is.False, "A premature skip must not teleport/unlock the light");
+            int arrivals = 0;
+            storm.OnLightArrived += () => arrivals++;
+            for (int i = 0; i < 210; i++)
+            {
+                storm.Step(0.1f);
+                Assert.That(Vector3.Distance(storm.boat.position, target.position), Is.GreaterThan(27.9f));
+                if (i < 65) Assert.That(visual.Brightness, Is.LessThan(1f));
+            }
+            storm.Step(0.01f);
+            Assert.That(arrivals, Is.EqualTo(1));
+            Assert.That(visual.Brightness, Is.EqualTo(1f));
+            Assert.That(visual.FigureOpacity, Is.EqualTo(1f));
+            Assert.That(storm.CanChooseLight, Is.True);
+            Assert.That(Vector3.ProjectOnPlane(target.position - storm.boat.position, Vector3.up).magnitude, Is.EqualTo(28f).Within(0.01f));
         }
 
         [Test]

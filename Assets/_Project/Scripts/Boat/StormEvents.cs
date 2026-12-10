@@ -10,21 +10,21 @@ namespace EyesOnTheLight.Boat
     public sealed class StormEvents : MonoBehaviour
     {
         public BoatProgress boatProgress;
+        public BalanceController balance;
         public Transform boat;
         public Subtitle subtitle;
         public SceneFlow flow;
         public WeatherController weather;
         public float timeout = 90f;
-        public float horizonDistance = 60f;
-        public float approachDistance = 12f;
-        public float approachDuration = 3f;
         public float invitationDuration = 1f;
         public bool allowKeyboardDebug = true;
         public bool LightRevealed { get; private set; }
         public bool CanChooseLight { get; private set; }
         public bool Paused { get; set; }
+        public bool RevealPaused { get; set; }
         public bool StoryControlled { get; set; }
         public event System.Action OnLightRevealed;
+        public event System.Action OnLightArrived;
         public event System.Action OnLightChosen;
         public event System.Action<float> OnWaitingForSelection;
         public float Elapsed => elapsed;
@@ -35,7 +35,9 @@ namespace EyesOnTheLight.Boat
         private Vector3 horizon;
         private Vector3 destination;
         private float elapsed;
-        private float approachElapsed;
+        public LightRevealModel Reveal { get; private set; } = new LightRevealModel();
+        private BoatLightReveal revealVisual;
+        private bool arrivalNotified;
         private float invitationRemaining;
         private bool chosen;
         private bool transitioned;
@@ -61,7 +63,7 @@ namespace EyesOnTheLight.Boat
                 ownedLight.name = "Approaching Light";
                 ownedLight.transform.SetParent(transform, false);
                 ownedLight.transform.localScale = new Vector3(1.5f, 3f, 1.5f);
-                ownedMaterial = RuntimeMaterials.Unlit("Approaching Light");
+                ownedMaterial = RuntimeMaterials.Fade("Approaching Light", 3000);
                 if (ownedMaterial != null)
                 {
                     ownedMaterial.SetColor("_BaseColor", new Color(4f, 3.6f, 2f, 1f));
@@ -77,9 +79,14 @@ namespace EyesOnTheLight.Boat
             lightInteractable.gameObject.SetActive(false);
             lightInteractable.selectEntered.AddListener(OnSelected);
             lightInteractable.activated.AddListener(OnActivated);
-            elapsed = approachElapsed = invitationRemaining = 0f;
+            elapsed = invitationRemaining = 0f;
+            Reveal = new LightRevealModel();
+            revealVisual = lightInteractable.GetComponent<BoatLightReveal>();
+            revealVisual?.Apply(0f, 0f);
+            arrivalNotified = false;
             LightRevealed = CanChooseLight = chosen = transitioned = false;
             invitationReady = approached = false;
+            RevealPaused = false;
             initialized = true;
         }
 
@@ -113,16 +120,20 @@ namespace EyesOnTheLight.Boat
             }
             if (!LightRevealed && Paused) return;
             if (!LightRevealed) elapsed += dt;
-            if (!LightRevealed && ((boatProgress != null && boatProgress.Model.HasReachedGoal) || elapsed >= timeout))
+            if (!LightRevealed && ((boatProgress != null && boatProgress.Model.HasReachedGoal
+                && (balance == null || balance.Model.Completed)) || elapsed >= timeout))
             { RevealLight(); return; }
             if (CanChooseLight) { OnWaitingForSelection?.Invoke(dt); return; }
             if (!LightRevealed) return;
-            approachElapsed += dt;
-            float t = approachDuration <= 0f ? 1f : Mathf.Clamp01(approachElapsed / approachDuration);
-            lightInteractable.transform.position = Vector3.Lerp(horizon, destination, Mathf.SmoothStep(0f, 1f, t));
-            if (t >= 1f)
+            // Reveal itself pauses gameplay, so only an actual dialogue can freeze this visual clock.
+            Reveal.Tick(dt, RevealPaused);
+            lightInteractable.transform.position = Vector3.Lerp(horizon, destination, Reveal.Approach);
+            revealVisual?.Apply(Reveal.Brightness, Reveal.FigureOpacity);
+            if (ownedMaterial != null) ownedMaterial.SetColor("_BaseColor", new Color(1.8f, 1.8f, 1.8f, Reveal.Brightness));
+            if (Reveal.Arrived)
             {
                 approached = true;
+                if (!arrivalNotified) { arrivalNotified = true; OnLightArrived?.Invoke(); }
                 EnableSelectionIfReady();
             }
         }
@@ -131,10 +142,7 @@ namespace EyesOnTheLight.Boat
         {
             if (!LightRevealed || chosen) return;
             invitationReady = true;
-            // Skipping S1-D also finishes its approach, so T3 and selection unlock together.
-            approached = true;
-            approachElapsed = Mathf.Max(0f, approachDuration);
-            lightInteractable.transform.position = destination;
+            // A skipped dialogue may unlock selection, but can never teleport a distant light.
             EnableSelectionIfReady();
         }
 
@@ -151,9 +159,11 @@ namespace EyesOnTheLight.Boat
             Vector3 origin = boat != null ? boat.position : transform.position;
             Vector3 forward = Vector3.ProjectOnPlane(boat != null ? boat.forward : transform.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
-            horizon = origin + Vector3.up * 1.7f + forward * horizonDistance;
-            destination = origin + Vector3.up * 1.7f + forward * approachDistance;
+            horizon = origin + Vector3.up * 1.7f + forward * LightRevealModel.StartDistance;
+            destination = origin + Vector3.up * 1.7f + forward * LightRevealModel.StopDistance;
             lightInteractable.transform.position = horizon;
+            revealVisual?.Apply(0f, 0f);
+            if (ownedMaterial != null) ownedMaterial.SetColor("_BaseColor", new Color(1.8f, 1.8f, 1.8f, 0f));
             lightInteractable.gameObject.SetActive(true);
             OnLightRevealed?.Invoke();
         }

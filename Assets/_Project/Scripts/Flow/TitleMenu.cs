@@ -38,7 +38,7 @@ namespace EyesOnTheLight.Flow
                 group.alpha = 0f;
                 group.interactable = group.blocksRaycasts = false;
             }
-            WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, 2.1f);
+            RefreshPlacement();
             RefreshPresentation();
             if (DesktopMode.IsActive) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         }
@@ -77,7 +77,7 @@ namespace EyesOnTheLight.Flow
             UiFont.Apply(MenuCanvas, font);
             if (MenuCanvas.GetComponent<GraphicRaycaster>() == null)
                 MenuCanvas.gameObject.AddComponent<GraphicRaycaster>();
-            WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, 2.1f);
+            RefreshPlacement();
             BindButtons();
             RefreshPresentation();
         }
@@ -152,6 +152,35 @@ namespace EyesOnTheLight.Flow
             outline.enabled = selected;
             button.GetComponentInChildren<Text>().color = selected ? WarmPanel.Dark : Color.white;
         }
+
+        public void RefreshPlacement()
+        {
+            if (MenuCanvas == null || head == null) return;
+            const float distance = 2.1f;
+            var camera = head.GetComponent<Camera>();
+            if (!DesktopMode.IsActive || camera == null)
+            {
+                WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, distance);
+                return;
+            }
+            // Fit the real mono frustum, rather than a reference resolution or a cached XR FOV.
+            // Keep the authored size at ordinary landscape aspects; only shrink when necessary.
+            var panel = (RectTransform)MenuCanvas.transform;
+            Vector3 lower = camera.ViewportToWorldPoint(new Vector3(0f, 0f, distance));
+            Vector3 upper = camera.ViewportToWorldPoint(new Vector3(1f, 1f, distance));
+            Vector3 span = head.InverseTransformVector(upper - lower);
+            float scale = Mathf.Min(0.002f, Mathf.Min(0.9f * Mathf.Abs(span.x) / panel.rect.width,
+                0.9f * Mathf.Abs(span.y) / panel.rect.height));
+            panel.localScale = Vector3.one * scale;
+            panel.SetPositionAndRotation(camera.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, distance)), head.rotation);
+            MenuCanvas.worldCamera = camera;
+        }
+
+        private void LateUpdate()
+        {
+            // Start/sceneLoaded callbacks and window resizes can occur after initial placement.
+            if (IsShowing && DesktopMode.IsActive) RefreshPlacement();
+        }
         private void Start()
         {
             PrepareForSceneLoad();
@@ -164,7 +193,7 @@ namespace EyesOnTheLight.Flow
             if (settleTime < 1.5f && head != null)
             {
                 settleTime += Time.unscaledDeltaTime;
-                WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, 2.1f);
+                RefreshPlacement();
             }
             if (!starting && group != null)
             {

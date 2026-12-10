@@ -16,6 +16,7 @@ namespace EyesOnTheLight.Shore
         public ShoreKnot knot;
         public ShoreSocket[] sockets;
         public LineRenderer bowLine;
+        public ShoreMooringRope mooring;
         public Transform bow;
         public Light sun;
         public ShoreQuestState State { get; } = new ShoreQuestState();
@@ -29,7 +30,7 @@ namespace EyesOnTheLight.Shore
         private bool departureStarted, departureDialogueDone, sunsetDone, boarding, netMoved, hiddenOarFound;
         private float exploreTime, movedDistance, infoTime = -1;
         private int moves;
-        private Vector3 lastFeet, boatHome;
+        private Vector3 lastFeet;
         private LocomotionProvider[] providers;
         private bool[] providerEnabled;
         private Material skyInstance, originalSky, fadeMaterial;
@@ -39,7 +40,6 @@ namespace EyesOnTheLight.Shore
 
         private void Start()
         {
-            boatHome = boat.position;
             lastFeet = origin.position;
             providers = origin.GetComponentsInChildren<LocomotionProvider>(true);
             providerEnabled = new bool[providers.Length];
@@ -134,17 +134,6 @@ namespace EyesOnTheLight.Shore
                 Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
                 DesktopHeldItem.transform.SetPositionAndRotation(DesktopGripPosition,
                     Quaternion.LookRotation(forward.sqrMagnitude > 0.001f ? forward : Vector3.forward));
-            }
-            if (!State.RopeDone && bowLine != null && bow != null)
-            {
-                bowLine.SetPosition(0, stake.position + Vector3.up * 0.55f);
-                bowLine.SetPosition(1, Vector3.Lerp(stake.position + Vector3.up * 0.55f, bow.position, 0.5f) - Vector3.up * 0.18f);
-                bowLine.SetPosition(2, bow.position);
-            }
-            if (State.RopeDone && boat != null)
-            {
-                Vector3 drift = boatHome + new Vector3(0.3f, Mathf.Sin(Time.time * 1.3f) * 0.035f, 0);
-                boat.position = Vector3.MoveTowards(boat.position, drift, Time.deltaTime * 0.12f);
             }
         }
 
@@ -241,6 +230,7 @@ namespace EyesOnTheLight.Shore
         public bool PullKnot(float distance)
         {
             if (!CanExplore || !State.PullKnot(distance)) return false;
+            mooring?.JoltToward(head.position);
             GameAudio.Play("knot_pull", knot.transform.position);
             Story.Quests.Model.SetProgress("Q2", State.KnotPulls);
             if (State.KnotPulls == 1) Story.BarkOnce("S0_16");

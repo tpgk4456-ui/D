@@ -21,6 +21,7 @@ namespace EyesOnTheLight.Boat
             Story.LoadScene("S1", head);
             storm.StoryControlled = true;
             storm.OnLightRevealed += Reveal;
+            storm.OnLightArrived += Arrived;
             storm.OnLightChosen += Choose;
             storm.OnWaitingForSelection += Waiting;
             progress.Model.OnProgressChanged += ProgressChanged;
@@ -34,8 +35,8 @@ namespace EyesOnTheLight.Boat
                 () => Story.Hints.ShowOnce("T1"));
         }
 
-        private void Pause() => SetPaused(true);
-        private void Resume() => SetPaused(storm.LightRevealed);
+        private void Pause() { storm.RevealPaused = true; SetPaused(true); }
+        private void Resume() { storm.RevealPaused = false; SetPaused(storm.LightRevealed); }
         private void SetPaused(bool paused)
         {
             progress.Model.Paused = boom.Paused = paused;
@@ -74,6 +75,9 @@ namespace EyesOnTheLight.Boat
             Story.CompleteHint("T2");
             Story.CompleteHint("T1b");
             Story.CompleteHint("T1c");
+        }
+        private void Arrived()
+        {
             Story.PlaySequence(new[] { "S1_30", "S1_31", "S1_32", "S1_33", "S1_34", "S1_35" }, () =>
             {
                 Story.Hints.ShowOnce("T3");
@@ -95,6 +99,7 @@ namespace EyesOnTheLight.Boat
             if (storm != null)
             {
                 storm.OnLightRevealed -= Reveal;
+                storm.OnLightArrived -= Arrived;
                 storm.OnLightChosen -= Choose;
                 storm.OnWaitingForSelection -= Waiting;
             }

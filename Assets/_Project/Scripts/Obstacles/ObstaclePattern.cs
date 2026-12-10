@@ -26,6 +26,8 @@ namespace EyesOnTheLight.Obstacles
         [Min(0f)] public float time;
         public ObstacleType type;
         public ObstacleSide side = ObstacleSide.Auto;
+        [Tooltip("Must resolve before leaving this walk section. Time/duration also sets its progress trigger.")]
+        public bool required;
         public ObstacleParameters parameters = new ObstacleParameters();
     }
 

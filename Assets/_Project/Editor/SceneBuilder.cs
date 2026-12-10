@@ -429,10 +429,11 @@ namespace EyesOnTheLight.EditorTools
                 rower.phaseOffset = i * Mathf.PI;
                 CreateOar(i == 0 ? -1f : 1f, boat, progress, rig, palette, playerZ);
             }
-            var lightRoot = CreateJesus(new Vector3(0f, 0f, 60f), palette, false);
+            var lightRoot = CreateJesus(new Vector3(0f, 0f, LightRevealModel.StartDistance), palette, false);
+            ConfigureBoatReveal(lightRoot, palette);
             var interactable = lightRoot.AddComponent<XRSimpleInteractable>();
             var lightCollider = lightRoot.AddComponent<SphereCollider>();
-            lightCollider.radius = 2f;
+            lightCollider.radius = 3.5f;
             interactable.colliders.Add(lightCollider);
             var storm = new GameObject("StormEvents").AddComponent<StormEvents>();
             storm.Init(progress, boat, subtitles, null, interactable, weather);
@@ -507,12 +508,19 @@ namespace EyesOnTheLight.EditorTools
             var witnessBoat = Model("Boat_Storm", null, new Vector3(0f, -0.035f, -9f), Vector3.zero, 1f, palette);
             Model("Disciple_L_Worried", witnessBoat.transform, Vector3.zero, Vector3.zero, 1f, palette);
             Model("Disciple_R_Afraid", witnessBoat.transform, Vector3.zero, Vector3.zero, 1f, palette);
-            var target = CreateJesus(new Vector3(0f, 0f, 60f), palette, false).transform;
-            // Quad local +Y points along world +Z: the bright, wide end meets Jesus.
+            float distance = WalkOnWaterDirector.DefaultLightDistance;
+            float beaconScale = distance / 60f;
+            var target = CreateJesus(new Vector3(0f, 0f, distance), palette, false, distance).transform;
+            rig.origin.Camera.farClipPlane = 1400f;
+            RenderSettings.fogDensity = 0.0045f;
+            rig.arm.walkScale = 0.8f; // About two minutes including winding and required encounter windows.
+            // Open the bright, wide end toward the player, tapering toward Jesus. The former
+            // player-facing tip disappeared between wave crests at 110 m; extend that end too.
             // Keep it flat and slightly above the water; waves naturally break up the reflection.
             var streak = Primitive("Cream Water Reflection", PrimitiveType.Quad, target,
-                new Vector3(0f, -1.64f, -18f), new Vector3(3f, 36f, 1f), palette.reflection, false);
-            streak.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                new Vector3(0f, -1.64f, -19f * beaconScale),
+                new Vector3(3f * beaconScale, 38f * beaconScale, 1f), palette.reflection, false);
+            streak.transform.localRotation = Quaternion.Euler(90f, 0f, 180f);
             var reflection = streak.GetComponent<Renderer>();
             reflection.shadowCastingMode = ShadowCastingMode.Off;
             reflection.receiveShadows = false;
@@ -531,13 +539,13 @@ namespace EyesOnTheLight.EditorTools
             var spawner = directorObject.AddComponent<ObstacleSpawner>();
             spawner.player = rig.Context(target);
             spawner.sections = new List<StageSection>(palette.stages);
-            spawner.playOnStart = false; // The director owns start, timer and the runtime DefaultStageFactory graph.
+            spawner.playOnStart = false; // The director owns start/timing and uses these saved stage assets.
             spawner.driveRunTimer = false;
             var director = directorObject.AddComponent<WalkOnWaterDirector>();
             director.player = spawner.player;
             director.spawner = spawner;
             director.lightTarget = target;
-            director.lightDistance = 60f;
+            director.lightDistance = distance;
             var story = directorObject.AddComponent<WalkingStoryController>();
             story.director = director;
             director.story = story;
@@ -585,7 +593,7 @@ namespace EyesOnTheLight.EditorTools
             ending.Configure(null, rig.head, subtitles, panel, weather);
         }
 
-        private static GameObject CreateJesus(Vector3 position, Palette palette, bool reaching)
+        private static GameObject CreateJesus(Vector3 position, Palette palette, bool reaching, float viewDistance = 60f)
         {
             // Root sits at eye height, so focus checks aim at the glowing sphere rather than the feet.
             var target = new GameObject("Jesus Light Target");
@@ -595,18 +603,20 @@ namespace EyesOnTheLight.EditorTools
                 Vector3.zero, 1f, palette);
             figure.name = "Jesus (glowing low-poly figure)";
             foreach (var renderer in figure.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = palette.jesus;
-            // 7.38 m subtends 7 degrees at the 60 m start view; all changes are visual children only.
-            float haloSize = reaching ? 1.8f : 2f * 60.35f * Mathf.Tan(3.5f * Mathf.Deg2Rad);
+            // Preserve the 7 degree halo at each scene's start distance; S1/S3 keep their framing.
+            float beaconScale = reaching ? 1f : viewDistance / 60f;
+            float haloSize = reaching ? 1.8f : 2f * (viewDistance + 0.35f) * Mathf.Tan(3.5f * Mathf.Deg2Rad);
             GlowQuad("Soft Cream Halo", target.transform, new Vector3(0f, reaching ? -0.1f : 0.1f, 0.35f),
                 new Vector3(haloSize, haloSize, 1f), reaching ? palette.haloNear : palette.halo, false);
             if (!reaching)
             {
                 // Reuse the distant beacon in S1. Its base stays at water level, with no gameplay changes.
-                var column = GlowQuad("Cream Light Column", target.transform, new Vector3(0f, 19.3f, 0.5f),
-                    new Vector3(2.8f, 42f, 1f), palette.column, true);
+                var column = GlowQuad("Cream Light Column", target.transform,
+                    new Vector3(0f, 21f * beaconScale - 1.7f, 0.5f),
+                    new Vector3(2.8f * beaconScale, 42f * beaconScale, 1f), palette.column, true);
                 target.AddComponent<BeaconFade>().glowRenderers = new[] { column };
                 GlowQuad("Bright Cream Core", target.transform, new Vector3(0f, -0.3f, 0.2f),
-                    new Vector3(1.15f, 2.5f, 1f), palette.core, false);
+                    new Vector3(1.15f * beaconScale, 2.5f * beaconScale, 1f), palette.core, false);
             }
             var light = Child("Jesus Point Light", target.transform, Vector3.zero).AddComponent<Light>();
             light.type = LightType.Point;
@@ -1003,6 +1013,8 @@ namespace EyesOnTheLight.EditorTools
                     entry.parameters.telegraphSound = GameAudio.Clip(GameAudio.WarningId(entry.type));
                 section.sectionName = source.sectionName;
                 section.duration = source.duration;
+                section.startProgress = source.startProgress;
+                section.endProgress = source.endProgress;
                 section.pattern = pattern;
                 EditorUtility.SetDirty(pattern);
                 EditorUtility.SetDirty(section);

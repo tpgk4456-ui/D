@@ -181,19 +181,19 @@
     {
       "id": "S1_50",
       "speaker": "andrew",
-      "text": "We're taking on water! Someone bail!",
+      "text": "Big waves! Lean against the tilt and keep us level!",
       "mode": "bark"
     },
     {
       "id": "S1_51",
       "speaker": "james",
-      "text": "We'll sink at this rate!",
+      "text": "Water over the side! Steady her - our oars are slowing!",
       "mode": "bark"
     },
     {
       "id": "S1_52",
       "speaker": "peter",
-      "text": "That's better — back to the oars!",
+      "text": "Steady again! Back to the oars!",
       "mode": "bark"
     }
   ],
@@ -218,9 +218,9 @@
     },
     {
       "id": "T1b",
-      "text": "Water is filling the boat! Grab the wooden bucket, fill it, and toss the water overboard.",
-      "desktop": "B",
-      "icon": "grip"
+      "text": "Lean opposite the tilt. Keep the marker in the safe zone for a total of 12 seconds as the waves grow. A splash only slows rowing briefly.",
+      "desktop": "Q / E",
+      "icon": "body"
     },
     {
       "id": "T1c",

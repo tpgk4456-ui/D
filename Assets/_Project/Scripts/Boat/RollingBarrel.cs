@@ -9,6 +9,7 @@ namespace EyesOnTheLight.Boat
     {
         public BoatProgress progress;
         public BoatRocker rocker;
+        public BalanceController balance;
         public BodyPoseDetector pose;
         public Transform head, boat, visual;
         public AudioSource rollingAudio;
@@ -37,6 +38,19 @@ namespace EyesOnTheLight.Boat
             if (!ready || progress.Model.Paused || dt <= 0f || float.IsInfinity(dt))
             { if (rollingAudio != null && rollingAudio.isPlaying) rollingAudio.Pause(); return; }
             elapsed += dt;
+            // Balance needs its own left/right cues. Secure the barrel until that mission ends.
+            if (balance != null && balance.Model.Active)
+            {
+                if (Model.Active) StoryDirector.Instance.CompleteHint("T1c");
+                Model.Cancel();
+                retreat = 0f;
+                visual.gameObject.SetActive(false);
+                if (indicator != null) indicator.telegraphing = false;
+                if (rollingAudio != null) rollingAudio.Stop();
+                nextBarrel = elapsed + 3f;
+                previousRoll = 0f;
+                return;
+            }
             Model.Tick(dt);
             float roll = rocker != null ? Mathf.Abs(rocker.RollDegrees) : 0f;
             if (!Model.Active && retreat <= 0f && elapsed >= nextBarrel && previousRoll < rollThreshold && roll >= rollThreshold)

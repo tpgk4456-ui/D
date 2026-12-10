@@ -17,7 +17,7 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.1, g: 0.15, b: 0.24, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.0075
+  m_FogDensity: 0.0045
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.14, g: 0.19, b: 0.28, a: 1}
@@ -196,7 +196,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: -0.3, z: 0.2}
-  m_LocalScale: {x: 1.15, y: 2.5, z: 1}
+  m_LocalScale: {x: 2.1083333, y: 4.5833333, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1948700409}
@@ -696,8 +696,9 @@ MonoBehaviour:
   spawner: {fileID: 111553348}
   lightTarget: {fileID: 1948700409}
   flow: {fileID: 0}
-  lightDistance: 60
+  lightDistance: 110
   reachDistance: 1.5
+  nearLightDistance: 12
   playOnStart: 1
   story: {fileID: 111553346}
 --- !u!114 &111553348
@@ -1373,8 +1374,8 @@ Transform:
   m_GameObject: {fileID: 595967845}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 19.3, z: 0.5}
-  m_LocalScale: {x: 2.8, y: 42, z: 1}
+  m_LocalPosition: {x: 0, y: 36.8, z: 0.5}
+  m_LocalScale: {x: 5.1333333, y: 77, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1948700409}
@@ -4055,8 +4056,8 @@ Transform:
   m_GameObject: {fileID: 875237009}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -1.64, z: -18}
-  m_LocalScale: {x: 3, y: 36, z: 1}
+  m_LocalPosition: {x: 0, y: -1.64, z: -33}
+  m_LocalScale: {x: 5.5, y: 66, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1948700409}
@@ -4242,7 +4243,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1767192439, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: far clip plane
-      value: 1200
+      value: 1400
       objectReference: {fileID: 0}
     - target: {fileID: 1767192439, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
       propertyPath: near clip plane
@@ -4557,7 +4558,7 @@ MonoBehaviour:
   rightHand: {fileID: 947934214}
   gauge: {fileID: 947934223}
   sinkRescue: {fileID: 947934222}
-  walkScale: 1.2
+  walkScale: 0.8
   smoothing: 10
   allowKeyboardDebug: 1
   debugKey: 1
@@ -5019,7 +5020,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0.1, z: 0.35}
-  m_LocalScale: {x: 7.382328, y: 7.382328, z: 1}
+  m_LocalScale: {x: 13.4985903, y: 13.4985903, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1948700409}
@@ -5625,7 +5626,7 @@ Transform:
   m_GameObject: {fileID: 1948700408}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.7, z: 60}
+  m_LocalPosition: {x: 0, y: 1.7, z: 110}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

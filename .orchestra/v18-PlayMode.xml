@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="29" result="Passed" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:49:42Z" duration="94.9821453">
+  <test-suite type="TestSuite" id="1045" name="EyesOnTheLight" fullname="EyesOnTheLight" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:49:42Z" duration="94.982145" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1039" name="EyesOnTheLight.Tests.PlayMode.dll" fullname="C:/Users/USER/orchestra-test/vr_project/_preview_copy/Library/ScriptAssemblies/EyesOnTheLight.Tests.PlayMode.dll" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:49:42Z" duration="94.976465" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="12932" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1040" name="EyesOnTheLight" fullname="EyesOnTheLight" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:49:42Z" duration="94.975866" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1041" name="Tests" fullname="EyesOnTheLight.Tests" runstate="Runnable" testcasecount="29" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:49:42Z" duration="94.975441" total="29" passed="29" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1001" name="DesktopSmokeTests" fullname="EyesOnTheLight.Tests.DesktopSmokeTests" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:48:20Z" duration="12.624025" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1003" name="BoatAndEndingScenesLoad" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.BoatAndEndingScenesLoad" methodname="BoatAndEndingScenesLoad" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="144878263" result="Passed" start-time="2026-12-10 08:48:07Z" end-time="2026-12-10 08:48:08Z" duration="0.672514" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1005" name="ShoreQuestsUnlockDepartureAndKeepOptionalBadgeIntoBoat" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.ShoreQuestsUnlockDepartureAndKeepOptionalBadgeIntoBoat" methodname="ShoreQuestsUnlockDepartureAndKeepOptionalBadgeIntoBoat" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="1942863222" result="Passed" start-time="2026-12-10 08:48:08Z" end-time="2026-12-10 08:48:20Z" duration="11.770798" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1004" name="TitleStartsDialogueThenAllowsShoreExploration" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.TitleStartsDialogueThenAllowsShoreExploration" methodname="TitleStartsDialogueThenAllowsShoreExploration" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="676990996" result="Passed" start-time="2026-12-10 08:48:20Z" end-time="2026-12-10 08:48:20Z" duration="0.084216" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1002" name="WalkOnWaterRunsInDesktopMode" fullname="EyesOnTheLight.Tests.DesktopSmokeTests.WalkOnWaterRunsInDesktopMode" methodname="WalkOnWaterRunsInDesktopMode" classname="EyesOnTheLight.Tests.DesktopSmokeTests" runstate="Runnable" seed="990348971" result="Passed" start-time="2026-12-10 08:48:20Z" end-time="2026-12-10 08:48:20Z" duration="0.087643" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1013" name="FullFlowSmokeTests" fullname="EyesOnTheLight.Tests.FullFlowSmokeTests" classname="EyesOnTheLight.Tests.FullFlowSmokeTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-10 08:48:20Z" end-time="2026-12-10 08:48:25Z" duration="4.946190" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1014" name="S0ToS3ClosesEveryDialogueAndShowsResultsWithoutErrors" fullname="EyesOnTheLight.Tests.FullFlowSmokeTests.S0ToS3ClosesEveryDialogueAndShowsResultsWithoutErrors" methodname="S0ToS3ClosesEveryDialogueAndShowsResultsWithoutErrors" classname="EyesOnTheLight.Tests.FullFlowSmokeTests" runstate="Runnable" seed="131274560" result="Passed" start-time="2026-12-10 08:48:20Z" end-time="2026-12-10 08:48:25Z" duration="4.945143" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="85000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1015" name="MainlandSunsetTests" fullname="EyesOnTheLight.Tests.MainlandSunsetTests" classname="EyesOnTheLight.Tests.MainlandSunsetTests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-10 08:48:25Z" end-time="2026-12-10 08:48:29Z" duration="4.062389" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1016" name="DepartureSunsetKeepsMainlandLitAndWalkAreaOnDrySand" fullname="EyesOnTheLight.Tests.MainlandSunsetTests.DepartureSunsetKeepsMainlandLitAndWalkAreaOnDrySand" methodname="DepartureSunsetKeepsMainlandLitAndWalkAreaOnDrySand" classname="EyesOnTheLight.Tests.MainlandSunsetTests" runstate="Runnable" seed="1804018461" result="Passed" start-time="2026-12-10 08:48:25Z" end-time="2026-12-10 08:48:29Z" duration="4.061760" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1017" name="ShoreDesktopCargoTests" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-10 08:48:29Z" end-time="2026-12-10 08:48:36Z" duration="7.271063" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1020" name="BasketAndOarDroppedFacingLakeStayOnDrySandForThreeSeconds" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.BasketAndOarDroppedFacingLakeStayOnDrySandForThreeSeconds" methodname="BasketAndOarDroppedFacingLakeStayOnDrySandForThreeSeconds" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="548486531" result="Passed" start-time="2026-12-10 08:48:29Z" end-time="2026-12-10 08:48:35Z" duration="6.135623" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1021" name="BasketAtLakeSurfaceRespawnsDryAndCanStillCompleteItsQuest" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.BasketAtLakeSurfaceRespawnsDryAndCanStillCompleteItsQuest" methodname="BasketAtLakeSurfaceRespawnsDryAndCanStillCompleteItsQuest" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="629586648" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:35Z" duration="0.082017" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1018" name="BasketLoadsFromHullCentreWithVisiblePromptBeforeRequiredQuests" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.BasketLoadsFromHullCentreWithVisiblePromptBeforeRequiredQuests" methodname="BasketLoadsFromHullCentreWithVisiblePromptBeforeRequiredQuests" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="878879279" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:35Z" duration="0.076768" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1019" name="BothOarsLoadAtHullAndLeaveTheBasketSlotAvailable" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.BothOarsLoadAtHullAndLeaveTheBasketSlotAvailable" methodname="BothOarsLoadAtHullAndLeaveTheBasketSlotAvailable" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="1940674805" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:35Z" duration="0.086498" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1023" name="FailedDrySandQueryKeepsHoldingUntilASafeDropIsAvailable" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.FailedDrySandQueryKeepsHoldingUntilASafeDropIsAvailable" methodname="FailedDrySandQueryKeepsHoldingUntilASafeDropIsAvailable" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="1744212308" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:35Z" duration="0.076841" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1022" name="LoadPromptRejectsLookingAwayDistanceDisabledSlotAndDialogue" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.LoadPromptRejectsLookingAwayDistanceDisabledSlotAndDialogue" methodname="LoadPromptRejectsLookingAwayDistanceDisabledSlotAndDialogue" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="745265957" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:35Z" duration="0.086467" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1024" name="NetEInteractionStillMovesItOntoSandAndRevealsTheHiddenOar" fullname="EyesOnTheLight.Tests.ShoreDesktopCargoTests.NetEInteractionStillMovesItOntoSandAndRevealsTheHiddenOar" methodname="NetEInteractionStillMovesItOntoSandAndRevealsTheHiddenOar" classname="EyesOnTheLight.Tests.ShoreDesktopCargoTests" runstate="Runnable" seed="310563905" result="Passed" start-time="2026-12-10 08:48:35Z" end-time="2026-12-10 08:48:36Z" duration="0.724622" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1006" name="ShoreGrabPhysicsTests" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-10 08:48:36Z" end-time="2026-12-10 08:48:46Z" duration="9.893326" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1007" name="AllShorePropsStayWithinFiveCentimetresForTwentyPhysicsSeconds" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.AllShorePropsStayWithinFiveCentimetresForTwentyPhysicsSeconds" methodname="AllShorePropsStayWithinFiveCentimetresForTwentyPhysicsSeconds" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="145226534" result="Passed" start-time="2026-12-10 08:48:36Z" end-time="2026-12-10 08:48:41Z" duration="5.047112" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1009" name="DroppedBasketFallsSettlesOnSandWithinThreeSecondsAndStaysThere" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.DroppedBasketFallsSettlesOnSandWithinThreeSecondsAndStaysThere" methodname="DroppedBasketFallsSettlesOnSandWithinThreeSecondsAndStaysThere" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="763378038" result="Passed" start-time="2026-12-10 08:48:41Z" end-time="2026-12-10 08:48:43Z" duration="1.569291" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1011" name="FloorFallbackIgnoresPitchPrefersViewCentreAndRejectsBehindOrOutOfReach" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.FloorFallbackIgnoresPitchPrefersViewCentreAndRejectsBehindOrOutOfReach" methodname="FloorFallbackIgnoresPitchPrefersViewCentreAndRejectsBehindOrOutOfReach" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="1253566489" result="Passed" start-time="2026-12-10 08:48:43Z" end-time="2026-12-10 08:48:43Z" duration="0.074079" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1008" name="GrabOarFromTwoMetresWalkTowardBowAndPlaceForQ1" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.GrabOarFromTwoMetresWalkTowardBowAndPlaceForQ1" methodname="GrabOarFromTwoMetresWalkTowardBowAndPlaceForQ1" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="67946300" result="Passed" start-time="2026-12-10 08:48:43Z" end-time="2026-12-10 08:48:46Z" duration="3.046563" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1012" name="KnotAndLocalizedPromptsFollowTheEActionAndDialogueGate" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.KnotAndLocalizedPromptsFollowTheEActionAndDialogueGate" methodname="KnotAndLocalizedPromptsFollowTheEActionAndDialogueGate" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="274838077" result="Passed" start-time="2026-12-10 08:48:46Z" end-time="2026-12-10 08:48:46Z" duration="0.074896" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1010" name="XrReleaseOverridesTheOriginalKinematicRestoreState" fullname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests.XrReleaseOverridesTheOriginalKinematicRestoreState" methodname="XrReleaseOverridesTheOriginalKinematicRestoreState" classname="EyesOnTheLight.Tests.ShoreGrabPhysicsTests" runstate="Runnable" seed="1431999971" result="Passed" start-time="2026-12-10 08:48:46Z" end-time="2026-12-10 08:48:46Z" duration="0.079726" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1025" name="ShoreRopePlayTests" fullname="EyesOnTheLight.Tests.ShoreRopePlayTests" classname="EyesOnTheLight.Tests.ShoreRopePlayTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-10 08:48:46Z" end-time="2026-12-10 08:48:48Z" duration="2.408376" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1026" name="DesktopEGrabsSStretchesWRearmsAndThreePullsStillUntie" fullname="EyesOnTheLight.Tests.ShoreRopePlayTests.DesktopEGrabsSStretchesWRearmsAndThreePullsStillUntie" methodname="DesktopEGrabsSStretchesWRearmsAndThreePullsStillUntie" classname="EyesOnTheLight.Tests.ShoreRopePlayTests" runstate="Runnable" seed="1211588336" result="Passed" start-time="2026-12-10 08:48:46Z" end-time="2026-12-10 08:48:47Z" duration="1.521926" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1027" name="XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls" fullname="EyesOnTheLight.Tests.ShoreRopePlayTests.XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls" methodname="XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls" classname="EyesOnTheLight.Tests.ShoreRopePlayTests" runstate="Runnable" seed="2114074381" result="Passed" start-time="2026-12-10 08:48:47Z" end-time="2026-12-10 08:48:48Z" duration="0.885108" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1028" name="StormBoatPlayTests" fullname="EyesOnTheLight.Tests.StormBoatPlayTests" classname="EyesOnTheLight.Tests.StormBoatPlayTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-10 08:48:48Z" end-time="2026-12-10 08:48:49Z" duration="0.130152" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1030" name="DistantLightFadesAndStopsBeforeStoryAndRaySelectionUnlock" fullname="EyesOnTheLight.Tests.StormBoatPlayTests.DistantLightFadesAndStopsBeforeStoryAndRaySelectionUnlock" methodname="DistantLightFadesAndStopsBeforeStoryAndRaySelectionUnlock" classname="EyesOnTheLight.Tests.StormBoatPlayTests" runstate="Runnable" seed="288612618" result="Passed" start-time="2026-12-10 08:48:48Z" end-time="2026-12-10 08:48:48Z" duration="0.066640" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="20000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1029" name="RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput" fullname="EyesOnTheLight.Tests.StormBoatPlayTests.RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput" methodname="RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput" classname="EyesOnTheLight.Tests.StormBoatPlayTests" runstate="Runnable" seed="812085729" result="Passed" start-time="2026-12-10 08:48:48Z" end-time="2026-12-10 08:48:49Z" duration="0.062607" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="20000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1031" name="TitleContextPlayTests" fullname="EyesOnTheLight.Tests.TitleContextPlayTests" classname="EyesOnTheLight.Tests.TitleContextPlayTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-10 08:48:49Z" end-time="2026-12-10 08:49:09Z" duration="20.165184" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1035" name="BalancePromptFollowsMissionPauseAndCompletion" fullname="EyesOnTheLight.Tests.TitleContextPlayTests.BalancePromptFollowsMissionPauseAndCompletion" methodname="BalancePromptFollowsMissionPauseAndCompletion" classname="EyesOnTheLight.Tests.TitleContextPlayTests" runstate="Runnable" seed="1597051405" result="Passed" start-time="2026-12-10 08:48:49Z" end-time="2026-12-10 08:48:49Z" duration="0.056016" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="20000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1034" name="HelpStartsHiddenAndOarPromptDisappearsWhenLookingAway" fullname="EyesOnTheLight.Tests.TitleContextPlayTests.HelpStartsHiddenAndOarPromptDisappearsWhenLookingAway" methodname="HelpStartsHiddenAndOarPromptDisappearsWhenLookingAway" classname="EyesOnTheLight.Tests.TitleContextPlayTests" runstate="Runnable" seed="1271918607" result="Passed" start-time="2026-12-10 08:48:49Z" end-time="2026-12-10 08:48:49Z" duration="0.074734" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="20000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1033" name="IdleDesktopLaunchKeepsTitleAndFreshOarProgressUntilExplicitStart" fullname="EyesOnTheLight.Tests.TitleContextPlayTests.IdleDesktopLaunchKeepsTitleAndFreshOarProgressUntilExplicitStart" methodname="IdleDesktopLaunchKeepsTitleAndFreshOarProgressUntilExplicitStart" classname="EyesOnTheLight.Tests.TitleContextPlayTests" runstate="Runnable" seed="2016069441" result="Passed" start-time="2026-12-10 08:48:49Z" end-time="2026-12-10 08:49:08Z" duration="19.069653" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="35000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1032" name="MouseCanReachBothLanguagePillsAndStartBeginsS0" fullname="EyesOnTheLight.Tests.TitleContextPlayTests.MouseCanReachBothLanguagePillsAndStartBeginsS0" methodname="MouseCanReachBothLanguagePillsAndStartBeginsS0" classname="EyesOnTheLight.Tests.TitleContextPlayTests" runstate="Runnable" seed="1644032807" result="Passed" start-time="2026-12-10 08:49:08Z" end-time="2026-12-10 08:49:09Z" duration="0.963447" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="20000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+          </test-suite>
+          <test-suite type="TestFixture" id="1036" name="WalkingProgressPlayTests" fullname="EyesOnTheLight.Tests.WalkingProgressPlayTests" classname="EyesOnTheLight.Tests.WalkingProgressPlayTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-10 08:49:09Z" end-time="2026-12-10 08:49:42Z" duration="33.473218" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1038" name="ContinuousMaximumSpaceWalkingEncountersAllFiveBeforeArrival" fullname="EyesOnTheLight.Tests.WalkingProgressPlayTests.ContinuousMaximumSpaceWalkingEncountersAllFiveBeforeArrival" methodname="ContinuousMaximumSpaceWalkingEncountersAllFiveBeforeArrival" classname="EyesOnTheLight.Tests.WalkingProgressPlayTests" runstate="Runnable" seed="581363566" result="Passed" start-time="2026-12-10 08:49:09Z" end-time="2026-12-10 08:49:42Z" duration="32.963329" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="90000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+            </test-case>
+            <test-case id="1037" name="FastOpeningSkipStartsHazardsAndMidRunDialogueResumesTheSameSchedule" fullname="EyesOnTheLight.Tests.WalkingProgressPlayTests.FastOpeningSkipStartsHazardsAndMidRunDialogueResumesTheSameSchedule" methodname="FastOpeningSkipStartsHazardsAndMidRunDialogueResumesTheSameSchedule" classname="EyesOnTheLight.Tests.WalkingProgressPlayTests" runstate="Runnable" seed="949599483" result="Passed" start-time="2026-12-10 08:49:42Z" end-time="2026-12-10 08:49:42Z" duration="0.508513" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="25000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Saving results to: C:/Users/USER/AppData/LocalLow/DefaultCompany/EyesOnTheLight\TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

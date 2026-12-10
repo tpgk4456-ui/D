@@ -53,14 +53,13 @@
   "section_WaveWall": "Wave wall",
   "section_Arrival": "Arrival",
   "section_DebrisField": "Debris",
-  "desktop_boat_tasks": "\nHold B: bail with the bucket\nQ / E: avoid barrel, click: block",
+  "desktop_boat_tasks": "\nQ / E: lean against the tilt to balance\nKeep the marker in the safe zone for 12 s\nClick: block barrel (outside balance mission)",
   "title_korean": "빛을 바라보라",
   "title_scripture": "Matthew 14:22–33",
   "title_controls_desktop": "Click to select",
   "title_controls_vr": "Point and pull the trigger",
   "controls_tag": "F1 Controls",
   "control_e": "E",
-  "control_b": "B",
   "control_r": "R",
   "control_space": "Space",
   "control_click": "Click",
@@ -73,7 +72,6 @@
   "prompt_place_boat": "Place in boat",
   "prompt_pull_rope": "Pull rope",
   "prompt_board": "Board the boat",
-  "prompt_bail": "Bail water",
   "prompt_block_barrel": "Block the barrel",
   "prompt_choose_light": "Choose the light",
   "prompt_row": "Row the boat",
@@ -85,5 +83,8 @@
   "control_body": "Body",
   "prompt_duck": "Duck",
   "prompt_lean_right": "Lean right",
-  "prompt_lean_left": "Lean left"
+  "prompt_lean_left": "Lean left",
+  "control_qe": "Q / E",
+  "prompt_balance": "Balance the boat",
+  "balance_gauge": "Balance {0}/3   Safe {1}/{2}s"
 }

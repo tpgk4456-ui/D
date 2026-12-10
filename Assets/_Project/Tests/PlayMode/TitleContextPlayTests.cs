@@ -106,9 +106,15 @@ namespace EyesOnTheLight.Tests
             var title = Object.FindAnyObjectByType<TitleMenu>();
             var shore = Object.FindAnyObjectByType<ShoreSceneController>();
             yield return new WaitForSecondsRealtime(18f); // Match player-run1's no-input observation.
+            Assert.That(Object.FindObjectsByType<PlayerSmokeRun>(), Is.Empty,
+                "An editor test session must not install the player smoke runner");
             Assert.That(title.IsShowing, Is.True);
             Assert.That(title.MenuCanvas.GetComponent<CanvasGroup>().alpha, Is.GreaterThanOrEqualTo(0.99f));
             Assert.That(shore.HasBegun, Is.False);
+            Assert.That(PlayerSmokeRun.CheckTitlePresentation(Camera.main, title, SceneFlow.Instance, out string reason),
+                Is.True, reason);
+            Assert.That(SceneFlow.Instance.FadeAlpha, Is.Zero);
+            Assert.That(SceneFlow.Instance.FadeVisible, Is.False);
             Assert.That(shore.State.OarsLoaded, Is.Zero);
             Assert.That(shore.firstOar.HasBeenPickedUp, Is.False);
             var origin = Object.FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
@@ -158,32 +164,32 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(20000)]
-        public IEnumerator BailPromptFollowsMissionWaterPauseAndBusyState()
+        public IEnumerator BalancePromptFollowsMissionPauseAndCompletion()
         {
             yield return Load(SceneNames.S1_Boat);
-            var bail = Object.FindAnyObjectByType<BailingController>();
+            var balance = Object.FindAnyObjectByType<BalanceController>();
             var prompt = Object.FindAnyObjectByType<InteractionPrompt>();
             var boat = Object.FindAnyObjectByType<BoatStoryController>();
             Assert.That(prompt, Is.Not.Null);
-            boat.progress.Model.Paused = false;
             EyesOnTheLight.Story.StoryDirector.Instance.Dialogue.Skip();
+            boat.progress.Model.Paused = false;
             prompt.RefreshPresentation();
             Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_row"));
-            bail.Step(40.1f);
+            balance.Step(38.1f);
+            // Let the first tutorial card clear so the contextual cue has room.
+            boat.Story.CompleteHint("T1b");
             prompt.RefreshPresentation();
-            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_bail"));
-            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_b"));
+            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_balance"));
+            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_qe"));
             Assert.That(prompt.IsShowing, Is.True);
             boat.progress.Model.Paused = true;
             prompt.RefreshPresentation();
             Assert.That(prompt.IsShowing, Is.False);
             boat.progress.Model.Paused = false;
-            Assert.That(bail.BeginDesktopBail(), Is.True);
+            for (int i = 0; i < 1000 && !balance.Model.Completed; i++)
+                balance.Model.Tick(0.02f, balance.Model.DisturbanceDegrees / 12f);
             prompt.RefreshPresentation();
-            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_bail"));
-            bail.Model.SetLevel(0);
-            prompt.RefreshPresentation();
-            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_bail"));
+            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_balance"));
         }
     }
 }

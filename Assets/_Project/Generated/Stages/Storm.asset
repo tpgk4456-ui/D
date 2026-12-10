@@ -16,6 +16,7 @@ MonoBehaviour:
   - time: 3
     type: 2
     side: 0
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -27,6 +28,7 @@ MonoBehaviour:
   - time: 8
     type: 3
     side: 0
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -38,6 +40,7 @@ MonoBehaviour:
   - time: 13
     type: 2
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -49,6 +52,7 @@ MonoBehaviour:
   - time: 18
     type: 3
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -60,6 +64,7 @@ MonoBehaviour:
   - time: 23
     type: 2
     side: 0
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -71,6 +76,7 @@ MonoBehaviour:
   - time: 28
     type: 3
     side: 0
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -82,6 +88,7 @@ MonoBehaviour:
   - time: 33
     type: 2
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -93,6 +100,7 @@ MonoBehaviour:
   - time: 38
     type: 3
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -104,6 +112,7 @@ MonoBehaviour:
   - time: 43
     type: 2
     side: 0
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -115,6 +124,7 @@ MonoBehaviour:
   - time: 48
     type: 3
     side: 0
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -126,6 +136,7 @@ MonoBehaviour:
   - time: 53
     type: 2
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -137,6 +148,7 @@ MonoBehaviour:
   - time: 58
     type: 3
     side: 1
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -148,6 +160,7 @@ MonoBehaviour:
   - time: 63
     type: 2
     side: 0
+    required: 0
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
@@ -170,4 +183,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: Storm
   duration: 70
+  startProgress: 0.35
+  endProgress: 0.6
   pattern: {fileID: -2984806142241695477}

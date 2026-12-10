@@ -1,0 +1,35 @@
+### v16-EditMode.xml EyesOnTheLight.Tests.BoatComponentTests.WalkingDirectorCreatesFixedSixtyMetreTargetAndReusesDefaultStages
+Expected: (0.00, 1.70, 60.00)
+  But was:  (0.00, 1.70, 110.00)
+at EyesOnTheLight.Tests.BoatComponentTests.WalkingDirectorCreatesFixedSixtyMetreTargetAndReusesDefaultStages () [0x0009e] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\EditMode\BoatComponentTests.cs:173
+
+### v16-EditMode.xml EyesOnTheLight.Tests.PlayerBuildRegressionTests.SmokeRejectsResidualFadeClippedButtonsAndWrongScreenViewport
+Expected: False
+  But was:  True
+at EyesOnTheLight.Tests.PlayerBuildRegressionTests.SmokeRejectsResidualFadeClippedButtonsAndWrongScreenViewport () [0x00291] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\EditMode\PlayerBuildRegressionTests.cs:321
+
+### v16-EditMode.xml EyesOnTheLight.Tests.SceneBuilderTests.S1LakeIsClippedAcrossHullAtMaximumRollAndKeepsExteriorStormShading
+HullWaterMask
+  Expected: property Length equal to 1
+  But was:  0
+at EyesOnTheLight.Tests.SceneBuilderTests.One[T] () [0x00005] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\EditMode\SceneBuilderTests.cs:1127
+at EyesOnTheLight.Tests.SceneBuilderTests.S1LakeIsClippedAcrossHullAtMaximumRollAndKeepsExteriorStormShading () [0x00006] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\EditMode\SceneBuilderTests.cs:950
+
+### v16-PlayMode.xml EyesOnTheLight.Tests.ShoreRopePlayTests.DesktopEGrabsSStretchesWRearmsAndThreePullsStillUntie
+Expected: True
+  But was:  False
+at EyesOnTheLight.Tests.ShoreRopePlayTests+<Prepare>d__13.MoveNext () [0x000fd] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\PlayMode\ShoreRopePlayTests.cs:73
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@7a3849e09bd0\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:52
+
+### v16-PlayMode.xml EyesOnTheLight.Tests.ShoreRopePlayTests.XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls
+Expected: True
+  But was:  False
+at EyesOnTheLight.Tests.ShoreRopePlayTests+<Prepare>d__13.MoveNext () [0x000fd] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\PlayMode\ShoreRopePlayTests.cs:73
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@7a3849e09bd0\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:52
+
+### v16-PlayMode.xml EyesOnTheLight.Tests.StormBoatPlayTests.RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput
+Expected: less than 0.0f
+  But was:  0.0f
+at EyesOnTheLight.Tests.StormBoatPlayTests+<RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput>d__12.MoveNext () [0x001c1] in C:\Users\USER\orchestra-test\vr_project\_preview_copy\Assets\_Project\Tests\PlayMode\StormBoatPlayTests.cs:99
+at UnityEngine.TestTools.TestEnumerator+<Execute>d__8.MoveNext () [0x0003a] in .\Library\PackageCache\com.unity.test-framework@7a3849e09bd0\UnityEngine.TestRunner\NUnitExtensions\Attributes\TestEnumerator.cs:52
+

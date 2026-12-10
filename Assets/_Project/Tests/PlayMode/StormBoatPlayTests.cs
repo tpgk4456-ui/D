@@ -13,87 +13,150 @@ namespace EyesOnTheLight.Tests
 {
     public sealed class StormBoatPlayTests
     {
-        [UnityTest, Timeout(20000)]
-        public IEnumerator HeldKeyboardBUsesRepeatAndReleaseStopsNewAnimations()
+        private bool previousDesktop;
+        private float previousTimeScale;
+        private InputSettings.UpdateMode previousUpdateMode;
+        private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+        private Keyboard keyboard, previousKeyboard;
+        private CursorLockMode previousCursor;
+        private bool previousCursorVisible;
+
+        [SetUp]
+        public void SetUp()
         {
-            bool previous = DesktopMode.ForceDesktopForTests;
-            var inputSettings = InputSystem.settings;
-            var previousUpdateMode = inputSettings.updateMode;
-            var previousBackgroundBehavior = inputSettings.backgroundBehavior;
-            var previousEditorInputBehavior = inputSettings.editorInputBehaviorInPlayMode;
-            var previousKeyboard = Keyboard.current;
-            Keyboard keyboard = null;
-            BailingController bail = null;
-            bool previousBailEnabled = false;
+            previousDesktop = DesktopMode.ForceDesktopForTests;
+            previousTimeScale = Time.timeScale;
+            previousKeyboard = Keyboard.current;
+            previousCursor = Cursor.lockState;
+            previousCursorVisible = Cursor.visible;
+            var settings = InputSystem.settings;
+            previousUpdateMode = settings.updateMode;
+            previousBackground = settings.backgroundBehavior;
+            previousEditorInput = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             DesktopMode.ForceDesktopForTests = true;
+            Time.timeScale = 1f;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
             try
             {
-                // Batchmode has no focused Game View. Route the injected keyboard into player
-                // updates instead of the editor's separate input state, without relying on focus.
-                inputSettings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
-                inputSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-                inputSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-                float deadline = Time.realtimeSinceStartup + 12f;
-                while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
-                    yield return null;
-                yield return SceneManager.LoadSceneAsync(SceneNames.S1_Boat);
-                yield return null;
-                yield return null;
-                bail = Object.FindAnyObjectByType<BailingController>();
-                Assert.That(bail, Is.Not.Null);
-                previousBailEnabled = bail.enabled;
-                var rig = Object.FindAnyObjectByType<DesktopRig>();
-                Assert.That(rig, Is.Not.Null);
-                Assert.That(rig.isActiveAndEnabled, Is.True);
-                StoryDirector.Instance.Dialogue.Skip();
-                bail.progress.Model.Paused = false;
-                // Drive the mission clock explicitly, leaving DesktopRig's real input polling enabled.
-                bail.enabled = false;
-                bail.Step(40f); bail.Model.SetLevel(0.75f);
-                Assert.That(bail.MissionActive, Is.True);
-                Assert.That(bail.grab.isSelected, Is.False);
-                keyboard = InputSystem.AddDevice<Keyboard>();
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.B));
-                yield return null;
-                yield return null;
-                Assert.That(Keyboard.current, Is.SameAs(keyboard));
-                Assert.That(keyboard.bKey.isPressed, Is.True, "Injected B must reach player input before DesktopRig polls it");
-                for (int i = 0; i < 132; i++)
-                {
-                    bail.Step(0.01f);
-                    if (i == 0) Assert.That(bail.DesktopBusy, Is.True, "DesktopRig must forward held B to the controller");
-                    if (i == 65)
-                    {
-                        Assert.That(bail.DesktopBusy, Is.False, "The first animation must finish before the 0.7 s repeat");
-                        Assert.That(bail.Model.Level, Is.EqualTo(0.75f + 0.66f * 0.012f - 0.15f).Within(0.00001f));
-                    }
-                    if (i == 72) Assert.That(bail.DesktopBusy, Is.True, "Held B must start the next animation after 0.7 s");
-                }
-                Assert.That(bail.Model.Level, Is.EqualTo(0.75f + 1.32f * 0.012f - 0.3f).Within(0.00001f));
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-                yield return null;
-                yield return null;
-                Assert.That(Keyboard.current, Is.SameAs(keyboard));
-                Assert.That(keyboard.bKey.isPressed, Is.False);
-                float level = bail.Model.Level;
-                for (int i = 0; i < 100; i++) bail.Step(0.01f);
-                Assert.That(bail.DesktopBusy, Is.False);
-                Assert.That(bail.Model.Level, Is.EqualTo(level + 0.012f).Within(0.00001f));
+                if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+                if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
             }
             finally
             {
-                if (bail != null)
-                {
-                    bail.SetDesktopHeld(false);
-                    bail.enabled = previousBailEnabled;
-                }
-                if (keyboard != null) InputSystem.RemoveDevice(keyboard);
-                if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
-                inputSettings.updateMode = previousUpdateMode;
-                inputSettings.backgroundBehavior = previousBackgroundBehavior;
-                inputSettings.editorInputBehaviorInPlayMode = previousEditorInputBehavior;
-                DesktopMode.ForceDesktopForTests = previous;
+                var settings = InputSystem.settings;
+                settings.updateMode = previousUpdateMode;
+                settings.backgroundBehavior = previousBackground;
+                settings.editorInputBehaviorInPlayMode = previousEditorInput;
+                DesktopMode.ForceDesktopForTests = previousDesktop;
+                Time.timeScale = previousTimeScale;
+                Cursor.lockState = previousCursor;
+                Cursor.visible = previousCursorVisible;
             }
+        }
+
+        private static IEnumerator LoadBoat()
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return SceneManager.LoadSceneAsync(SceneNames.S1_Boat);
+            yield return null;
+            yield return null;
+            StoryDirector.Instance.Dialogue.Skip();
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator RealHeldQECounterLeanWorksAtAnyLookYawAndReleaseClearsInput()
+        {
+            yield return LoadBoat();
+            var balance = Object.FindAnyObjectByType<BalanceController>();
+            var rig = Object.FindAnyObjectByType<DesktopRig>();
+            Assert.That(balance, Is.Not.Null);
+            Assert.That(rig.isActiveAndEnabled, Is.True);
+            Assert.That(GameObject.Find("Wooden Bailing Bucket"), Is.Null);
+            Assert.That(GameObject.Find("Water Inside Hull"), Is.Null);
+            balance.enabled = false; // deterministic mission time, with real DesktopRig polling
+            balance.rocker.enabled = false;
+            // Headwind must not lower the exact unlock threshold during the input-yield frames.
+            balance.progress.enabled = false;
+            balance.progress.Model.Paused = false;
+            balance.progress.Model.SetProgress(BalanceModel.UnlockProgress);
+            rig.SetLookAngles(90f, 0f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+            yield return null;
+            yield return null;
+            Assert.That(Keyboard.current, Is.SameAs(keyboard));
+            Assert.That(keyboard.eKey.isPressed, Is.True);
+            Assert.That(balance.progress.Progress, Is.EqualTo(BalanceModel.UnlockProgress));
+            balance.Step(0.5f);
+            Assert.That(balance.Model.Active, Is.True);
+            Assert.That(balance.LeanInput, Is.EqualTo(1f));
+            Assert.That(balance.Model.RollDegrees, Is.LessThan(0f));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Q));
+            yield return null;
+            yield return null;
+            Assert.That(keyboard.qKey.isPressed && !keyboard.eKey.isPressed, Is.True);
+            balance.Step(2.2f);
+            Assert.That(balance.LeanInput, Is.EqualTo(-1f));
+            Assert.That(balance.Model.RollDegrees, Is.GreaterThan(0f));
+            Assert.That(balance.Model.Splashes, Is.GreaterThan(0));
+            Assert.That(balance.progress.Model.Efficiency, Is.EqualTo(0.65f));
+            float roll = balance.Model.RollDegrees, safe = balance.Model.SafeSeconds;
+            balance.progress.Model.Paused = true;
+            balance.Step(10f);
+            Assert.That(balance.Model.RollDegrees, Is.EqualTo(roll));
+            Assert.That(balance.Model.SafeSeconds, Is.EqualTo(safe));
+            balance.progress.Model.Paused = false;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+            yield return null;
+            balance.Step(0.02f);
+            Assert.That(balance.LeanInput, Is.Zero);
+            Assert.That(keyboard.qKey.isPressed || keyboard.eKey.isPressed, Is.False);
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator DistantLightFadesAndStopsBeforeStoryAndRaySelectionUnlock()
+        {
+            yield return LoadBoat();
+            var storm = Object.FindAnyObjectByType<StormEvents>();
+            var story = Object.FindAnyObjectByType<BoatStoryController>();
+            var visual = storm.LightTarget.GetComponent<BoatLightReveal>();
+            storm.enabled = false;
+            storm.timeout = 0f;
+            storm.Step(0.01f);
+            Assert.That(storm.LightRevealed, Is.True);
+            Assert.That(story.Story.Dialogue.IsOpen, Is.False, "Dialogue waits for the approach");
+            Assert.That(visual.Brightness, Is.Zero);
+            Assert.That(visual.FigureOpacity, Is.Zero);
+            Assert.That(storm.Reveal.Distance, Is.GreaterThanOrEqualTo(50f));
+            storm.Step(6.9f);
+            Assert.That(visual.Brightness, Is.LessThan(1f));
+            Assert.That(storm.Reveal.Distance, Is.EqualTo(120f));
+            Assert.That(story.Story.Dialogue.IsOpen, Is.False);
+            storm.Step(0.1f);
+            Assert.That(visual.Brightness, Is.EqualTo(1f).Within(0.00001f));
+            storm.Step(14.1f);
+            Assert.That(storm.Reveal.Distance, Is.InRange(25f, 30f));
+            Assert.That(visual.FigureOpacity, Is.EqualTo(1f));
+            Assert.That(story.Story.Dialogue.IsOpen, Is.True);
+            Assert.That(storm.CanChooseLight, Is.False);
+            story.Story.Dialogue.Skip();
+            Assert.That(storm.CanChooseLight, Is.True);
+            Physics.SyncTransforms();
+            var collider = storm.LightTarget.GetComponent<SphereCollider>();
+            var eye = Camera.main.transform.position;
+            Assert.That(collider.Raycast(new Ray(eye, (collider.transform.position - eye).normalized), out _, 100f), Is.True);
+            Assert.That(storm.ChooseLight(), Is.True);
         }
     }
 }

@@ -50,9 +50,11 @@ namespace EyesOnTheLight.Flow
             Story.PlaySequence(new[] { "S2_01", "S2_02", "S2_03", "S2_04" }, () =>
             {
                 running = true;
-                SetPaused(false);
-                Story.Hints.ShowOnce("T4");
                 director.Begin();
+                // OnClosed fires before the sequence completion callback (also for a fast Skip).
+                // Resume all participants only after Begin has initialized and started the spawner.
+                SetPaused(Story.Dialogue.IsOpen);
+                Story.Hints.ShowOnce("T4");
             });
         }
 

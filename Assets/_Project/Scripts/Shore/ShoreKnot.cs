@@ -12,18 +12,29 @@ namespace EyesOnTheLight.Shore
         public Transform stake;
         public bool DesktopHeld { get; private set; }
         public bool IsHeld => DesktopHeld || hand != null;
+        public Vector3 AttachPoint => transform.position;
+        public float PullDistance { get { InitializePose(); return Vector3.Distance(transform.position, rest); } }
+        public Vector3 Outward { get { InitializePose(); return Vector3.ProjectOnPlane(rest - stake.position, Vector3.up).normalized; } }
         private Transform hand;
         private Vector3 handStart, rest, scale;
         private Quaternion rotation;
-        private bool allowed;
+        private bool allowed, initialized;
+        private Vector3 returnVelocity;
 
         protected override void Awake()
         {
             base.Awake();
             trackPosition = trackRotation = false;
+            InitializePose();
+        }
+
+        private void InitializePose()
+        {
+            if (initialized) return;
             rest = transform.position;
             rotation = transform.rotation;
             scale = transform.localScale;
+            initialized = true;
         }
 
         public override bool IsSelectableBy(IXRSelectInteractor interactor) =>
@@ -46,6 +57,7 @@ namespace EyesOnTheLight.Shore
         private void BeginPull(Vector3 position)
         {
             handStart = position;
+            returnVelocity = Vector3.zero;
             allowed = shore.BeginKnotPull();
         }
 
@@ -62,15 +74,27 @@ namespace EyesOnTheLight.Shore
         {
             if (shore == null) return;
             shore.State.ReleaseKnot();
-            if (!shore.State.RopeDone) transform.position = rest;
         }
 
         private void LateUpdate()
         {
-            if (shore == null || !shore.CanExplore || !IsHeld || !allowed || shore.State.RopeDone) return;
+            if (shore == null || shore.State.RopeDone) return;
+            if (!IsHeld)
+            {
+                // Underdamped return, rather than teleporting the knot/rope back on release.
+                float remaining = Mathf.Min(Time.deltaTime, 0.1f);
+                while (remaining > 0f)
+                {
+                    float step = Mathf.Min(remaining, 0.01f);
+                    returnVelocity += ((rest - transform.position) * 180f - returnVelocity * 18f) * step;
+                    transform.position += returnVelocity * step;
+                    remaining -= step;
+                }
+                return;
+            }
+            if (!shore.CanExplore || !allowed) return;
             Vector3 delta = (DesktopHeld ? shore.DesktopGripPosition : hand.position) - handStart;
-            Vector3 outward = Vector3.ProjectOnPlane(rest - stake.position, Vector3.up).normalized;
-            float distance = Mathf.Max(0, Vector3.Dot(delta, outward));
+            float distance = Mathf.Max(0, Vector3.Dot(Vector3.ClampMagnitude(delta, 0.5f), Outward));
             transform.position = rest + Vector3.ClampMagnitude(delta, 0.5f);
             shore.PullKnot(distance);
             float loosen = shore.State.KnotPulls;

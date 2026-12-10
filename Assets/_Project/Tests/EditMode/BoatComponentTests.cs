@@ -73,7 +73,11 @@ namespace EyesOnTheLight.Tests
             storm.Paused = false;
             storm.Step(90f);
             Assert.That(revealed, Is.EqualTo(1));
-            storm.Step(3f);
+            storm.RevealPaused = true;
+            storm.Step(100f);
+            Assert.That(storm.Reveal.Brightness, Is.Zero, "Dialogue freezes the visual reveal clock too");
+            storm.RevealPaused = false;
+            storm.Step(LightRevealModel.FadeSeconds + LightRevealModel.ApproachSeconds);
             Assert.That(storm.CanChooseLight, Is.False);
             Assert.That(storm.ChooseLight(), Is.False);
             storm.AllowLightSelection();
@@ -154,7 +158,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void WalkingDirectorCreatesFixedSixtyMetreTargetAndReusesDefaultStages()
+        public void WalkingDirectorCreatesFixedOneHundredTenMetreTargetAndReusesDefaultStages()
         {
             Transform origin = Create("Origin").transform;
             Transform head = Create("Head").transform;
@@ -166,7 +170,7 @@ namespace EyesOnTheLight.Tests
             director.playOnStart = false;
             director.Init(player);
             Vector3 targetPosition = director.lightTarget.position;
-            Assert.That(targetPosition, Is.EqualTo(new Vector3(0f, 1.7f, 60f)));
+            Assert.That(targetPosition, Is.EqualTo(new Vector3(0f, 1.7f, 110f)));
             Assert.That(gauge.lightTarget, Is.SameAs(director.lightTarget));
             Assert.That(director.spawner.sections.Count, Is.EqualTo(5));
             Assert.That(director.spawner.playOnStart, Is.False);

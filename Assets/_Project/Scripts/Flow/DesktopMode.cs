@@ -7,6 +7,7 @@ using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using UnityEngine.XR;
@@ -92,7 +93,7 @@ namespace EyesOnTheLight.Flow
         private GUIStyle style, bigStyle;
         private Texture2D white;
         private ShoreSceneController shore;
-        private BailingController bailing;
+        private BalanceController balance;
 
         private const float PunchOut = 0.09f, PunchHold = 0.06f, PunchBack = 0.15f;
 
@@ -103,7 +104,7 @@ namespace EyesOnTheLight.Flow
             leftHand = FindChild("Left Controller");
             rightHand = FindChild("Right Controller");
             shore = FindAnyObjectByType<ShoreSceneController>();
-            bailing = FindAnyObjectByType<BailingController>();
+            balance = FindAnyObjectByType<BalanceController>();
             title = FindAnyObjectByType<TitleMenu>();
             sceneStarted = Time.unscaledTime;
 
@@ -125,6 +126,7 @@ namespace EyesOnTheLight.Flow
                 origin.enabled = false;
                 origin.StopAllCoroutines();
                 ClearTrackingOffset();
+                ConfigureCamera(origin.Camera);
                 if (head.GetComponent<AudioListener>() == null) head.gameObject.AddComponent<AudioListener>();
                 SetLookAngles(0f, 0f);
                 pose = new Vector2(0f, standHeight);
@@ -140,6 +142,23 @@ namespace EyesOnTheLight.Flow
             // Attach disables it. Its offset restoration writes a world position, so reclaim the
             // local offset after all scene-loaded callbacks, before the first desktop frame.
             ClearTrackingOffset();
+            ConfigureCamera(origin.Camera);
+            if (title != null) title.RefreshPlacement();
+        }
+
+        // URP uses allowXRRendering, not Camera.stereoTargetEye. Reclaim the mono projection
+        // after failed OpenXR startup, without disabling XR startup for the Quest Link build.
+        public static void ConfigureCamera(Camera camera)
+        {
+            if (camera == null) return;
+            camera.GetUniversalAdditionalCameraData().allowXRRendering = false;
+            camera.usePhysicalProperties = false;
+            camera.orthographic = false;
+            camera.fieldOfView = 60f;
+            camera.rect = new Rect(0f, 0f, 1f, 1f);
+            camera.ResetAspect(); // Automatic aspect follows the current backbuffer, including resize.
+            camera.ResetProjectionMatrix();
+            camera.ResetWorldToCameraMatrix();
         }
 
         private void ClearTrackingOffset()
@@ -213,7 +232,7 @@ namespace EyesOnTheLight.Flow
                 if (kb.eKey.wasPressedThisFrame) shore.ToggleDesktopGrab();
             }
 
-            if (bailing != null) bailing.SetDesktopHeld(kb != null && kb.bKey.isPressed);
+            if (balance != null) balance.SetDesktopLean(kb == null ? 0f : (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f));
 
             if (mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
@@ -276,7 +295,7 @@ namespace EyesOnTheLight.Flow
 
         private void OnDisable()
         {
-            if (bailing != null) bailing.SetDesktopHeld(false);
+            if (balance != null) balance.SetDesktopLean(0f);
             Cursor.lockState = CursorLockMode.None;
         }
 
@@ -302,7 +321,7 @@ namespace EyesOnTheLight.Flow
 
             float y = 10f;
             float helpX = shore != null ? Screen.width - 390f : 10f;
-            bool boatHelp = FindAnyObjectByType<BailingController>() != null;
+            bool boatHelp = FindAnyObjectByType<BalanceController>() != null;
             if (ControlsTagVisible)
                 GUI.Label(new Rect(helpX + 10f, y + 4f, 180f, 24f), Localization.Text("controls_tag"), style);
             if (showHelp)

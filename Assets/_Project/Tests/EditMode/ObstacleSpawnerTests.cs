@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using EyesOnTheLight.Flow;
 using EyesOnTheLight.Obstacles;
 using NUnit.Framework;
 using UnityEngine;
@@ -53,6 +55,100 @@ namespace EyesOnTheLight.Tests
                 Object.DestroyImmediate(section.pattern);
                 Object.DestroyImmediate(section);
             }
+        }
+
+        [Test]
+        public void DirectorUsesSuppliedStageAssetsAndProgressRoute()
+        {
+            var director = root.AddComponent<WalkOnWaterDirector>();
+            director.playOnStart = false;
+            director.Init(player, spawner, sceneFlow: root.AddComponent<SceneFlow>(), target: light.transform);
+            Assert.That(spawner.sections, Is.EqualTo(sections));
+            Assert.That(spawner.UsesWalkProgress, Is.True);
+            director.Begin();
+            Assert.That(spawner.IsPlaying, Is.True);
+            director.Begin();
+            Assert.That(root.GetComponentsInChildren<HandDeflector>().Length, Is.EqualTo(2));
+            root.transform.position = Vector3.forward * 49f;
+            director.Step(0f);
+            Assert.That(director.HasArrived, Is.False, "Proximity alone must not skip the required WaveWall");
+            director.Stop();
+            Assert.That(sections.All(section => section != null && section.pattern != null), Is.True);
+        }
+
+        [Test]
+        public void HugeForwardStepsCannotSkipRequiredEncountersOrCancelThemAtBoundaries()
+        {
+            light.transform.position = new Vector3(0f, 1.7f, 110f);
+            spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
+            spawner.Play();
+            var resolved = new HashSet<ObstacleType>();
+            for (int step = 0; step < 100 && spawner.CurrentSectionIndex < 4; step++)
+            {
+                root.transform.position = Vector3.forward * 108f;
+                spawner.Step(0.02f);
+                Assert.That(spawner.CurrentSectionIndex, Is.LessThan(4), "Arrival must wait for WaveWall resolution");
+                foreach (ObstacleBase obstacle in spawner.ActiveObstacles.ToArray())
+                {
+                    Assert.That(obstacle.Context, Is.SameAs(player));
+                    if (obstacle.Type == ObstacleType.FloatingDebris)
+                        root.transform.position = obstacle.transform.position + Vector3.forward * 2f;
+                    obstacle.Step(10f);
+                    if (obstacle.IsComplete && obstacle.IsResolved) resolved.Add(obstacle.Type);
+                }
+                spawner.Step(0f);
+                if (spawner.RequiredEncountersComplete)
+                {
+                    root.transform.position = Vector3.forward * 108f;
+                    spawner.Step(0f);
+                }
+            }
+            Assert.That(resolved, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+            Assert.That(spawner.RequiredEncountersComplete, Is.True);
+            Assert.That(spawner.CurrentSectionIndex, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void RequiredTelegraphHoldsForwardButAllowsLateralAndBackwardMovementAndPause()
+        {
+            sections[0].pattern.entries.Clear();
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0f, type = ObstacleType.WaveWall, required = true });
+            spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
+            spawner.Play();
+            spawner.Step(0f);
+            ObstacleBase wall = spawner.ActiveObstacles.Single();
+            root.transform.position = new Vector3(2f, 0f, 3f);
+            spawner.Step(0.1f);
+            Assert.That(root.transform.position, Is.EqualTo(new Vector3(2f, 0f, 0f)));
+            root.transform.position += Vector3.back;
+            spawner.Step(0f);
+            Assert.That(root.transform.position.z, Is.EqualTo(-1f), "Rescue/backtracking stays possible");
+            spawner.Paused = player.gauge.Paused = true;
+            float elapsed = spawner.SectionElapsed;
+            spawner.Step(10f);
+            wall.Step(10f);
+            Assert.That(spawner.SectionElapsed, Is.EqualTo(elapsed));
+            Assert.That(wall.Phase, Is.EqualTo(ObstaclePhase.Telegraph));
+            spawner.Paused = player.gauge.Paused = false;
+            wall.Step(5f);
+            spawner.Step(0f);
+            root.transform.position += Vector3.forward;
+            spawner.Step(0f);
+            Assert.That(root.transform.position.z, Is.Zero, "Forward travel resumes after resolution");
+        }
+
+        [Test]
+        public void CancelledRequiredObstacleIsRetriedRatherThanUnlockingTheSection()
+        {
+            spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
+            spawner.Play();
+            spawner.Step(5f);
+            var first = spawner.ActiveObstacles.Single();
+            first.Cancel();
+            spawner.Step(0f);
+            Assert.That(spawner.ActiveObstacles.Single(), Is.Not.SameAs(first));
+            Assert.That(spawner.RequiredEncountersComplete, Is.False);
+            Assert.That(spawner.CurrentSectionIndex, Is.Zero);
         }
 
         [Test]

@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace EyesOnTheLight.Obstacles
 {
+    [DefaultExecutionOrder(100)] // Constrain forward travel after locomotion, before arrival checks.
     public sealed class ObstacleSpawner : MonoBehaviour
     {
         public PlayerContext player = new PlayerContext();
@@ -15,6 +16,10 @@ namespace EyesOnTheLight.Obstacles
         public float SectionElapsed => (float)sectionElapsed;
         public bool IsPlaying { get; private set; }
         public bool Paused { get; set; }
+        public bool UsesWalkProgress { get; private set; }
+        public float WalkProgress => UsesWalkProgress
+            ? Mathf.Clamp01(Vector3.Dot(player.head.position - walkStart, walkForward) / walkLength) : 0f;
+        public bool RequiredEncountersComplete => completedRequiredTypes.Count == 5;
         public IReadOnlyList<ObstacleBase> ActiveObstacles => active;
         public event Action<StageSection> OnSectionChanged;
         public event Action OnAllSectionsFinished;
@@ -26,12 +31,44 @@ namespace EyesOnTheLight.Obstacles
         private int nextEntry;
         private RunStats stats;
         private bool ownsStats;
+        private Vector3 walkStart, walkForward;
+        private float walkLength;
+        private sealed class RequiredEncounter
+        {
+            public ObstacleEntry entry;
+            public ObstacleBase obstacle;
+            public float stopDistance;
+        }
+        private readonly List<RequiredEncounter> required = new List<RequiredEncounter>();
+        private readonly HashSet<ObstacleType> completedRequiredTypes = new HashSet<ObstacleType>();
+
+        public void ConfigureWalkProgress(Vector3 start, Vector3 target)
+        {
+            Vector3 path = Vector3.ProjectOnPlane(target - start, Vector3.up);
+            if (path.magnitude < 1f) throw new ArgumentException("Walk path must be at least one metre.");
+            float previousEnd = 0f;
+            foreach (StageSection section in sections)
+            {
+                Validate(section);
+                if (!Mathf.Approximately(section.startProgress, previousEnd)
+                    || section.endProgress <= section.startProgress || section.endProgress > 1f)
+                    throw new ArgumentException("Walk sections must cover 0-100% without gaps or overlaps.");
+                previousEnd = section.endProgress;
+            }
+            if (!Mathf.Approximately(previousEnd, 1f))
+                throw new ArgumentException("Walk sections must end at 100%.");
+            walkStart = start;
+            walkForward = path.normalized;
+            walkLength = path.magnitude;
+            UsesWalkProgress = true;
+        }
 
         public void Init(PlayerContext ctx, IEnumerable<StageSection> stageSections = null)
         {
             Stop();
             player = ctx ?? throw new ArgumentNullException(nameof(ctx));
             if (stageSections != null) sections = new List<StageSection>(stageSections);
+            UsesWalkProgress = false;
         }
 
         private void Start() { if (playOnStart && !IsPlaying) Play(); }
@@ -51,13 +88,16 @@ namespace EyesOnTheLight.Obstacles
             stats = resetStats ? RunStats.Reset(player.sinkController) : RunStats.Current;
             if (!resetStats) stats.AttachSink(player.sinkController);
             IsPlaying = true;
+            completedRequiredTypes.Clear();
             EnterSection(0);
         }
 
         public void Step(float dt)
         {
-            CleanupCompleted();
             if (Paused || !IsPlaying || dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            ResolveRequired();
+            CleanupCompleted();
+            if (UsesWalkProgress) { StepProgress(dt); return; }
             double remaining = dt;
             while (IsPlaying)
             {
@@ -70,6 +110,74 @@ namespace EyesOnTheLight.Obstacles
                 EnterSection(CurrentSectionIndex + 1);
                 if (remaining <= 0d) break;
             }
+        }
+
+        private float TriggerDistance(ObstacleEntry entry) => walkLength * Mathf.Lerp(
+            CurrentSection.startProgress, CurrentSection.endProgress, entry.time / CurrentSection.duration);
+
+        private void StepProgress(float dt)
+        {
+            // Clamp before spawning, including after a very large desktop/XR movement step. A pending
+            // lesson therefore spawns at its trigger, rather than behind a player who crossed it.
+            float limit = CurrentSection.endProgress * walkLength;
+            foreach (ObstacleEntry entry in scheduled)
+                if (entry.required) limit = Mathf.Min(limit, TriggerDistance(entry));
+            foreach (RequiredEncounter encounter in required)
+                if (encounter.entry.type != ObstacleType.FloatingDebris)
+                    limit = Mathf.Min(limit, encounter.stopDistance);
+            float distance = Vector3.Dot(player.head.position - walkStart, walkForward);
+            if (distance > limit)
+            {
+                // This is a route constraint, not a collision response. Preserve lateral dodging,
+                // ducking and backward rescue displacement while removing excess forward travel.
+                var controller = player.originRoot.GetComponent<CharacterController>();
+                bool enabledController = controller != null && controller.enabled;
+                if (enabledController) controller.enabled = false;
+                player.originRoot.position -= walkForward * (distance - limit);
+                if (enabledController) controller.enabled = true;
+            }
+            sectionElapsed += dt;
+            if (driveRunTimer) stats.Tick(dt);
+            for (int i = 0; i < scheduled.Count;)
+            {
+                ObstacleEntry entry = scheduled[i];
+                bool progressDue = entry.required && WalkProgress * walkLength + 0.001f >= TriggerDistance(entry);
+                if (entry.time > sectionElapsed + 0.000001d && !progressDue) { i++; continue; }
+                scheduled.RemoveAt(i);
+                Spawn(entry);
+            }
+            if (WalkProgress + 0.00001f >= CurrentSection.endProgress && required.Count == 0
+                && !scheduled.Exists(entry => entry.required)) EnterSection(CurrentSectionIndex + 1);
+        }
+
+        private void ResolveRequired()
+        {
+            for (int i = required.Count - 1; i >= 0; i--)
+            {
+                RequiredEncounter encounter = required[i];
+                if (encounter.obstacle != null && !encounter.obstacle.IsComplete) continue;
+                if (encounter.obstacle != null && encounter.obstacle.IsResolved)
+                    completedRequiredTypes.Add(encounter.entry.type);
+                else scheduled.Add(encounter.entry); // Cancellation is not a completed encounter.
+                required.RemoveAt(i);
+            }
+        }
+
+        // Preserve F9's existing scene-objective shortcut; normal walking always uses the gates.
+        public void DebugCompleteWalk()
+        {
+            if (!(Debug.isDebugBuild || Application.isEditor) || !UsesWalkProgress || !IsPlaying) return;
+            foreach (ObstacleType type in Enum.GetValues(typeof(ObstacleType))) completedRequiredTypes.Add(type);
+            EnterSection(sections.Count - 1);
+        }
+
+        private void Spawn(ObstacleEntry entry)
+        {
+            ObstacleBase obstacle = ObstacleFactory.Create(entry.type, player, entry.side, entry.parameters);
+            active.Add(obstacle);
+            if (UsesWalkProgress && entry.required)
+                required.Add(new RequiredEncounter { entry = entry, obstacle = obstacle,
+                    stopDistance = Vector3.Dot(player.head.position - walkStart, walkForward) });
         }
 
         private static void Validate(StageSection section)
@@ -104,7 +212,7 @@ namespace EyesOnTheLight.Obstacles
             if (CurrentSection.pattern != null) scheduled.AddRange(CurrentSection.pattern.entries);
             scheduled.Sort((a, b) => a.time.CompareTo(b.time));
             OnSectionChanged?.Invoke(CurrentSection);
-            SpawnDue();
+            if (!UsesWalkProgress) SpawnDue();
         }
 
         private void SpawnDue()
@@ -112,7 +220,7 @@ namespace EyesOnTheLight.Obstacles
             while (nextEntry < scheduled.Count && scheduled[nextEntry].time <= sectionElapsed + 0.000001d)
             {
                 ObstacleEntry entry = scheduled[nextEntry++];
-                active.Add(ObstacleFactory.Create(entry.type, player, entry.side, entry.parameters));
+                Spawn(entry);
             }
         }
 
@@ -147,6 +255,7 @@ namespace EyesOnTheLight.Obstacles
                 ObstacleBase.DestroyOwned(obstacle.gameObject);
             }
             active.Clear();
+            required.Clear();
         }
 
         private void ClearHands()

@@ -35,7 +35,9 @@ namespace EyesOnTheLight.EditorTools
             rig.origin.transform.SetPositionAndRotation(new Vector3(0, ShoreHeight(sand, Vector3.zero), 0), Quaternion.Euler(0, 20, 0));
 
             // Bring the bow within arm's reach of dry sand while retaining the title composition.
-            var boat = Model("Boat_Calm", null, new Vector3(3.5f, -0.038f, 6.2f), new Vector3(0, -67, 0), 0.65f, palette);
+            // Measured against Water_Day: even the end floorboards clear the lake at the bob trough.
+            // The keel remains submerged; moving the root keeps hull, sockets and cargo together.
+            var boat = Model("Boat_Calm", null, new Vector3(3.5f, 0.23f, 6.2f), new Vector3(0, -67, 0), 0.65f, palette);
             scene.boat = boat.transform;
             var boatBody = boat.AddComponent<Rigidbody>();
             boatBody.isKinematic = true;
@@ -43,6 +45,7 @@ namespace EyesOnTheLight.EditorTools
             var boarding = boat.AddComponent<ShoreBoat>();
             boarding.shore = scene;
             boarding.colliders.Clear();
+            CreateShoreBilgeLiner(boat.transform, palette);
             // Use the actual hull, leaving its interior open for basket drops and socket placement.
             foreach (var filter in boat.GetComponentsInChildren<MeshFilter>())
             {
@@ -101,10 +104,10 @@ namespace EyesOnTheLight.EditorTools
             scene.bowLine = new GameObject("Stake to Bow Rope").AddComponent<LineRenderer>();
             scene.bowLine.sharedMaterial = palette.wood;
             scene.bowLine.startWidth = scene.bowLine.endWidth = 0.025f;
-            scene.bowLine.positionCount = 3;
             scene.bowLine.useWorldSpace = true;
-            var ropeStart = scene.stake.position + Vector3.up * 0.55f;
-            scene.bowLine.SetPositions(new[] { ropeStart, (ropeStart + scene.bow.position) * 0.5f - Vector3.up * 0.18f, scene.bow.position });
+            scene.mooring = scene.bowLine.gameObject.AddComponent<ShoreMooringRope>();
+            scene.mooring.shore = scene;
+            scene.mooring.Step(0f, 0f);
 
             var groups = new[] { new Vector3(-2.2f, 0, 4.4f), new Vector3(-3.5f, 0, 4.6f),
                 new Vector3(-2.4f, 0, 6.1f), new Vector3(-3.7f, 0, 6.3f) };
@@ -116,7 +119,7 @@ namespace EyesOnTheLight.EditorTools
                     float height = RenderBounds(basket.gameObject).size.y;
                     basket.transform.position += Vector3.up * height * level;
                 }
-            CreateShoreTrunks(sand);
+            CreateShoreTrunks(shoreModel);
             CreateShoreLookPoints(scene, hills, sand, palette);
             return scene;
         }
@@ -129,6 +132,46 @@ namespace EyesOnTheLight.EditorTools
             disciple.transform.rotation = Quaternion.LookRotation(away, Vector3.up);
             GroundModel(disciple, sand);
             disciple.AddComponent<ShoreDisciple>().head = head;
+        }
+
+        private static void CreateShoreBilgeLiner(Transform boat, Palette palette)
+        {
+            // Boat_Calm has 19mm gaps between its floorboards. A thin dark timber lining under
+            // them closes the bilge without filling the open cargo space or changing shared art.
+            // Match wooden_boat's inner hull sections at this height (local metres).
+            var sections = new[] { new Vector3(-5.15f, 0.14f, 0.97f), new Vector3(-4.38f, 0.98f, 0.80f),
+                new Vector3(-3.20f, 1.43f, 0.72f), new Vector3(-1.65f, 1.69f, 0.68f), new Vector3(0, 1.77f, 0.69f),
+                new Vector3(1.70f, 1.60f, 0.76f), new Vector3(3.25f, 1.23f, 0.88f),
+                new Vector3(4.42f, 0.63f, 1.05f), new Vector3(5.25f, 0.065f, 1.34f) };
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            foreach (var section in sections)
+            {
+                float bottom = -0.44f + 0.47f * Mathf.Pow(Mathf.Abs(section.x) / 5.25f, 2f);
+                float height = Mathf.Max(-0.05f, bottom + 0.025f);
+                float fraction = (height - bottom) / (section.z - bottom);
+                float span = fraction <= 0.26f ? Mathf.Lerp(0, 0.61f, fraction / 0.26f)
+                    : Mathf.Lerp(0.61f, 0.82f, (fraction - 0.26f) / 0.24f);
+                float width = (section.y - 0.052f) * span + 0.012f; // hidden contact inside the hull sides
+                vertices.Add(new Vector3(-width, height, section.x));
+                vertices.Add(new Vector3(width, height, section.x));
+            }
+            for (int row = 0; row < sections.Length - 1; row++)
+            {
+                int a = row * 2;
+                triangles.Add(a); triangles.Add(a + 2); triangles.Add(a + 1);
+                triangles.Add(a + 1); triangles.Add(a + 2); triangles.Add(a + 3);
+            }
+            string path = GeneratedFolder + "/S0 Dry Bilge Liner.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null) { mesh = new Mesh { name = "S0 Dry Bilge Liner" }; AssetDatabase.CreateAsset(mesh, path); }
+            mesh.Clear(); mesh.SetVertices(vertices); mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds(); EditorUtility.SetDirty(mesh);
+            var liner = Child("S0 Dry Bilge Liner", boat, Vector3.zero);
+            liner.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = liner.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = palette.wood;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         private static void GroundModel(GameObject model, GameObject sand)
@@ -327,16 +370,18 @@ namespace EyesOnTheLight.EditorTools
             }
         }
 
-        private static void CreateShoreTrunks(GameObject sand)
+        private static void CreateShoreTrunks(GameObject shoreModel)
         {
-            var root = new GameObject("Shore Trunk Colliders").transform;
-            foreach (var position in new[] { new Vector3(-1.32f, 0, 1.05f), new Vector3(-2.14f, 0, 3.65f),
-                new Vector3(-1.7f, 0, 7.2f), new Vector3(-0.68f, 0, 5.75f), new Vector3(-2.25f, 0, -1.35f),
-                new Vector3(-3.1f, 0, 5.55f), new Vector3(-3.25f, 0, 8.6f), new Vector3(-4.35f, 0, 2.1f) })
+            var anchors = shoreModel.GetComponentsInChildren<Transform>()
+                .Where(t => t.name.StartsWith("S0_Trunk_", StringComparison.Ordinal)).ToArray();
+            if (anchors.Length != 8) throw new InvalidOperationException("Re-export Lakeshore with its eight S0 trunk anchors.");
+            foreach (var anchor in anchors)
             {
-                var trunk = Child("Tree Trunk Collision", root, position + Vector3.up * (ShoreHeight(sand, position) + 1));
-                var capsule = trunk.AddComponent<CapsuleCollider>();
-                capsule.radius = 0.20f; capsule.height = 2;
+                // plant_tree's trunk extends from -0.18 to 0.77, radius 0.115, before anchor scale.
+                var capsule = anchor.gameObject.AddComponent<CapsuleCollider>();
+                capsule.center = Vector3.up * 0.295f;
+                capsule.radius = 0.115f;
+                capsule.height = 0.95f;
             }
         }
 
