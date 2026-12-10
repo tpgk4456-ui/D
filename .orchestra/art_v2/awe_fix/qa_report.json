@@ -1,0 +1,513 @@
+{
+  "task": "24 follow-up",
+  "blender": "5.2.2 LTS",
+  "root_causes": {
+    "white_patch": "Position-dependent cool fill overexposure in the upper-right sheet cell. Swapping Awe and Smile moves the white patch onto Smile; head and headband geometry are identical. Distant softboxes fix the review lighting.",
+    "mouth_curl": "The eight outline vertices followed different head/beard facets, so triangles between the vertices sank through the beard. A planar, symmetric 52 x 95 mm opening clears the complete support footprint and keeps six triangles."
+  },
+  "delivered": {
+    "Disciple_L_Awe": {
+      "path": "C:\\Users\\USER\\orchestra-test\\vr_project\\EyesOnTheLight\\Assets\\_Project\\Art\\Models\\Disciple_L_Awe.fbx",
+      "sha256": "679C9F7239CC6F62ED3ABB902593BFAB8801E8B14C79D588FD78C351BC183F64",
+      "tris": 2257,
+      "meshes": {
+        "Arms": {
+          "tris": 359,
+          "position": [
+            0.800000011920929,
+            1.2000000476837158,
+            -1.0499999523162842
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              -0.522735595703125,
+              -1.2450000047683716,
+              -0.10629904270172119
+            ],
+            [
+              2.7380001544952393,
+              0.13430655002593994,
+              2.0219998359680176
+            ]
+          ]
+        },
+        "Body": {
+          "tris": 1898,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              0.49090376496315,
+              0.0,
+              -1.3454420566558838
+            ],
+            [
+              1.1090962886810303,
+              1.684999942779541,
+              -0.3385184705257416
+            ]
+          ]
+        }
+      }
+    },
+    "Disciple_R_Awe": {
+      "path": "C:\\Users\\USER\\orchestra-test\\vr_project\\EyesOnTheLight\\Assets\\_Project\\Art\\Models\\Disciple_R_Awe.fbx",
+      "sha256": "B39AB2E5A47101391B1C5242502AA5016B9F9C4C7EDC8EB0106A1F87AED68063",
+      "tris": 1757,
+      "meshes": {
+        "Arms": {
+          "tris": 359,
+          "position": [
+            -0.800000011920929,
+            1.2000000476837158,
+            0.46000000834465027
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              -2.7380001544952393,
+              -1.2450000047683716,
+              -0.07632246613502502
+            ],
+            [
+              0.5224661827087402,
+              0.12755143642425537,
+              2.0220000743865967
+            ]
+          ]
+        },
+        "Body": {
+          "tris": 1398,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              -1.1090964078903198,
+              0.0,
+              0.16455784440040588
+            ],
+            [
+              -0.4909037947654724,
+              1.684999942779541,
+              1.1714813709259033
+            ]
+          ]
+        }
+      }
+    },
+    "Disciple_Standing_B_Awe": {
+      "path": "C:\\Users\\USER\\orchestra-test\\vr_project\\EyesOnTheLight\\Assets\\_Project\\Art\\Models\\Disciple_Standing_B_Awe.fbx",
+      "sha256": "84554D6564966A761FDF63178F16374A3B14B3361473C175EACDE5D2A1E1E8E7",
+      "tris": 1386,
+      "meshes": {
+        "Figure": {
+          "tris": 1386,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              -0.425771027803421,
+              0.0,
+              -0.3368762135505676
+            ],
+            [
+              0.41745468974113464,
+              1.7599998712539673,
+              0.30799999833106995
+            ]
+          ]
+        }
+      }
+    },
+    "Disciple_Standing_D_Awe": {
+      "path": "C:\\Users\\USER\\orchestra-test\\vr_project\\EyesOnTheLight\\Assets\\_Project\\Art\\Models\\Disciple_Standing_D_Awe.fbx",
+      "sha256": "AA2B302D24CA71EB6B05D3ED9B2CC21EC436322772562FA874F1A725816968C9",
+      "tris": 1426,
+      "meshes": {
+        "Figure": {
+          "tris": 1426,
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "rotation": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "scale": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "local_bounds": [
+            [
+              -0.5429548621177673,
+              0.0,
+              -0.2916397750377655
+            ],
+            [
+              0.47919517755508423,
+              1.784000039100647,
+              0.30799999833106995
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "source_qa": [
+    {
+      "name": "jesus_standing",
+      "pass": true,
+      "tris": 2050,
+      "face_tris": 558,
+      "warnings": 40
+    },
+    {
+      "name": "jesus_reaching",
+      "pass": true,
+      "tris": 2050,
+      "face_tris": 558,
+      "warnings": 40
+    },
+    {
+      "name": "peter",
+      "pass": true,
+      "tris": 2398,
+      "face_tris": 330,
+      "warnings": 93
+    },
+    {
+      "name": "disciple_a",
+      "pass": true,
+      "tris": 1430,
+      "face_tris": 318,
+      "warnings": 42
+    },
+    {
+      "name": "disciple_b",
+      "pass": true,
+      "tris": 1386,
+      "face_tris": 318,
+      "warnings": 40
+    },
+    {
+      "name": "disciple_c",
+      "pass": true,
+      "tris": 1894,
+      "face_tris": 318,
+      "warnings": 70
+    },
+    {
+      "name": "disciple_d",
+      "pass": true,
+      "tris": 1426,
+      "face_tris": 318,
+      "warnings": 36
+    },
+    {
+      "name": "rower_-1",
+      "pass": true,
+      "tris": 2257,
+      "face_tris": 318,
+      "warnings": 87
+    },
+    {
+      "name": "rower_1",
+      "pass": true,
+      "tris": 1757,
+      "face_tris": 318,
+      "warnings": 61
+    }
+  ],
+  "accepted_source_warning_reasons": {
+    "unapplied scale": "Builder primitives retain their authored scale; the export join applies transforms, and FBX round-trips assert unit scale.",
+    "unused material slot": "Source palette swatches are intentionally shared; export bakes face-corner colours and removes all material slots.",
+    "n-gons": "Original rigid garment, cloth and oar caps are preserved and triangulated by the FBX exporter.",
+    "lowest point": "The oar blade intentionally dips 4.5 cm below the boat waterline.",
+    "back-to-back": "Inherited hidden sleeve/cuff and turban layer contacts are retained to preserve rigid geometry and triangle counts."
+  },
+  "export_qa": {
+    "Disciple_L_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 3,
+      "warning_details": [
+        "Arms: 11 n-gons",
+        "Body: 84 n-gons",
+        "asset lowest point z=-0.045 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Oar blade tips dip 4.5 cm below the waterline; the seated figures' feet remain at z=0."
+      ]
+    },
+    "Disciple_R_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 3,
+      "warning_details": [
+        "Arms: 11 n-gons",
+        "Body: 18 n-gons",
+        "asset lowest point z=-0.045 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Oar blade tips dip 4.5 cm below the waterline; the seated figures' feet remain at z=0."
+      ]
+    },
+    "Disciple_Standing_B_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 1,
+      "warning_details": [
+        "Figure: 26 n-gons"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them."
+      ]
+    },
+    "Disciple_Standing_D_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 2,
+      "warning_details": [
+        "Figure: 30 n-gons",
+        "hidden back-to-back faces: Figure (27 pairs) - delete to save tris"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Overlapping faceted turban wraps and crown; retained for the layered cloth silhouette."
+      ]
+    }
+  },
+  "roundtrips_passed": 15,
+  "preservation_and_visibility": {
+    "A_standing_1503": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    },
+    "B_standing_1504": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    },
+    "C_standing_1505": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    },
+    "D_standing_1506": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    },
+    "A_rower_1401": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077674269676208
+      }
+    },
+    "C_rower_1401": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077674269676208
+      }
+    },
+    "B_standing_1616": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    },
+    "D_standing_1618": {
+      "all_non_mouth_geometry_and_colours_unchanged": true,
+      "before_visibility": {
+        "visible": 916,
+        "total": 1026,
+        "fraction": 0.8927875243664717
+      },
+      "after_visibility": {
+        "visible": 1026,
+        "total": 1026,
+        "fraction": 1.0
+      },
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    }
+  },
+  "only_changed_model_files": [
+    "Disciple_L_Awe.fbx",
+    "Disciple_R_Awe.fbx",
+    "Disciple_Standing_B_Awe.fbx",
+    "Disciple_Standing_D_Awe.fbx"
+  ],
+  "all_import_metadata_unchanged": true,
+  "all_other_fbx_files_unchanged": true,
+  "raised_brows_wider_eyes_rigid_parts_and_facet_colours_unchanged": true,
+  "visual_checks": "Reviewed regenerated sheet and native 51 px distance comparison; front, side and three-quarter material/random and wire sheets rendered for source heads and exports.",
+  "unity_tests": "Not run: Unity is unavailable in this sandbox. No C#, test expectations or import metadata changed.",
+  "protected_paths": "SceneBuilder.cs, SceneBuilder.Mainland.cs and _preview_copy were not edited."
+}

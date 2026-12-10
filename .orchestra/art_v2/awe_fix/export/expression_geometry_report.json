@@ -1,0 +1,286 @@
+{
+  "jesus_standing": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2050,
+    "face_tris": 558,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ],
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.008857354521751404
+      }
+    }
+  },
+  "jesus_reaching": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2050,
+    "face_tris": 558,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ],
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.008857354521751404
+      }
+    }
+  },
+  "peter": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 2398,
+    "face_tris": 330,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ],
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.01202923059463501
+      }
+    }
+  },
+  "disciple_a": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1430,
+    "face_tris": 318,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6019999980926514,
+          1.6129999160766602,
+          1.6019999980926514,
+          1.593999981880188,
+          1.593999981880188
+        ],
+        [
+          1.6019999980926514,
+          1.6129999160766602,
+          1.6019999980926514,
+          1.593999981880188,
+          1.593999981880188
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    }
+  },
+  "disciple_b": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1386,
+    "face_tris": 318,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ],
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    }
+  },
+  "disciple_c": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1894,
+    "face_tris": 318,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ],
+        [
+          1.6059999465942383,
+          1.6230000257492065,
+          1.6059999465942383,
+          1.597000002861023,
+          1.597000002861023
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    }
+  },
+  "disciple_d": {
+    "expressions": [
+      "smile",
+      "worried",
+      "afraid",
+      "awe",
+      "calm"
+    ],
+    "tris": 1426,
+    "face_tris": 318,
+    "awe_readability": {
+      "mouth_width": 0.052000001072883606,
+      "mouth_height": 0.09500002861022949,
+      "eye_width": 0.059032049030065536,
+      "eye_height": 0.06599999964237213,
+      "brows": [
+        [
+          1.6019999980926514,
+          1.6129999160766602,
+          1.6019999980926514,
+          1.593999981880188,
+          1.593999981880188
+        ],
+        [
+          1.6019999980926514,
+          1.6129999160766602,
+          1.6019999980926514,
+          1.593999981880188,
+          1.593999981880188
+        ]
+      ],
+      "surface": {
+        "symmetric_and_centred": true,
+        "unoccluded_samples": 216,
+        "minimum_support_clearance": 0.012077748775482178
+      }
+    }
+  },
+  "rower_a": {
+    "tris": 1730,
+    "face_tris": 318,
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077674269676208
+    }
+  },
+  "rower_c": {
+    "tris": 2230,
+    "face_tris": 318,
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077674269676208
+    }
+  }
+}

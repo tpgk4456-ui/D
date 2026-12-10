@@ -53,6 +53,10 @@ namespace EyesOnTheLight.EditorTools
                         // Stay under the .035 m sand at its edge, then rise smoothly inland.
                         // Exact edge samples prevent the steeper rise from clipping the sand.
                         y = Mathf.Min(y, 0.015f + 0.25f * outsideSand * outsideSand);
+                        // The turning coast otherwise leaves a submerged trough at the two
+                        // side joins. Fill it just below the original dry sand and ease the
+                        // floor away over 1.2 m, so gaps between stones expose a gentle bank.
+                        y = Mathf.Max(y, Mathf.Lerp(0.015f, -0.24f, Mathf.SmoothStep(0, 1, outsideSand / 1.2f)));
                         if (z >= 48 && SampleLand(hillColliders, x, z, out float hillY))
                             // Leave clearance for interpolation between the coarse hill samples;
                             // the original hill surface and its crowd/prayer paths stay on top.
@@ -71,7 +75,7 @@ namespace EyesOnTheLight.EditorTools
                 var landCollider = land.GetComponent<MeshCollider>();
                 Physics.SyncTransforms();
 
-                // A dirt path continues through the boundary wall toward a small fishing hamlet.
+                // A dirt path continues through the field-stone border toward a small fishing hamlet.
                 for (int i = 0; i < 48; i++)
                 {
                     Vector3 a = PathPoint(i / 48f), b = PathPoint((i + 1) / 48f);
@@ -81,7 +85,7 @@ namespace EyesOnTheLight.EditorTools
                     Color dirt = MainlandColor(i % 2 == 0 ? "B2A17A" : "A99572");
                     details.Face(p, q, r, dirt); details.Face(q, s, r, dirt);
                 }
-                InlandBoundaryStones(walk.sand.sharedMesh, details);
+                InlandBoundaryStones(walk.sand.sharedMesh, details, TrySurface);
                 for (int i = 0; i < 22; i++)
                 {
                     float x = -23 - (float)random.NextDouble() * 78;
@@ -127,8 +131,12 @@ namespace EyesOnTheLight.EditorTools
                 }
                 Vector3 Surface(Vector3 point)
                 {
+                    return TrySurface(point) ?? throw new InvalidOperationException("Mainland dressing has no land beneath " + point);
+                }
+                Vector3? TrySurface(Vector3 point)
+                {
                     if (!landCollider.Raycast(new Ray(new Vector3(point.x, 150, point.z), Vector3.down), out var hit, 300))
-                        throw new InvalidOperationException("Mainland dressing has no land beneath " + point);
+                        return null;
                     float y = hit.point.y;
                     if (SampleLand(shoreColliders, point.x, point.z, out float sandY)) y = Mathf.Max(y, sandY);
                     return new Vector3(point.x, y + 0.035f, point.z);
@@ -231,10 +239,11 @@ namespace EyesOnTheLight.EditorTools
             return go;
         }
 
-        private static void InlandBoundaryStones(Mesh sand, MainlandMesh details)
+        private static void InlandBoundaryStones(Mesh sand, MainlandMesh details, Func<Vector3, Vector3?> surface)
         {
             var vertices = sand.vertices; var triangles = sand.triangles;
             var edges = new Dictionary<(int, int), int>();
+            var runs = new List<(Vector3 a, Vector3 b, Vector3 outward)>();
             for (int i = 0; i < triangles.Length; i += 3)
                 for (int j = 0; j < 3; j++)
                 {
@@ -251,16 +260,72 @@ namespace EyesOnTheLight.EditorTools
                 else if (Mathf.Abs(a.z + 5.8f) < 0.002f && Mathf.Abs(b.z + 5.8f) < 0.002f) outward = Vector3.back;
                 else if (Mathf.Abs(a.z - 10) < 0.002f && Mathf.Abs(b.z - 10) < 0.002f) outward = Vector3.forward;
                 else continue; // Lake-facing waterline stays clear of quests/boat.
-                float length = Vector3.Distance(a, b);
-                int count = Mathf.CeilToInt(length / 0.7f);
-                for (int i = 0; i < count; i++)
+                if (a.x + a.z > b.x + b.z) (a, b) = (b, a);
+                runs.Add((a, b, outward));
+            }
+            runs.Sort((a, b) =>
+            {
+                int order = a.outward.x.CompareTo(b.outward.x);
+                if (order == 0) order = a.outward.z.CompareTo(b.outward.z);
+                return order != 0 ? order : (a.a.x + a.a.z).CompareTo(b.a.x + b.a.z);
+            });
+            // Weld adjacent sand-edge segments into runs before scattering. Starting a new
+            // row on every clipped sand triangle would pile rocks up at those endpoints.
+            var random = new System.Random(200123);
+            for (int i = 0; i < runs.Count; i++)
+            {
+                var run = runs[i];
+                while (i + 1 < runs.Count && runs[i + 1].outward == run.outward
+                    && Vector3.Distance(run.b, runs[i + 1].a) < 0.003f)
                 {
-                    Vector3 p = Vector3.Lerp(a, b, (i + 0.5f) / count) + outward * 0.27f + Vector3.up * 0.22f;
-                    Vector3 size = new Vector3(0.55f, 0.5f + 0.07f * (i % 3), 0.55f);
-                    if (outward.x == 0) size.x = length / count + 0.04f;
-                    else size.z = length / count + 0.04f;
-                    details.Box(p, size, MainlandColor(i % 2 == 0 ? "9F947E" : "B7A994"));
+                    run.b = runs[++i].b;
                 }
+                BoundaryStoneRow(run.a, run.b, run.outward, details, surface, random);
+            }
+        }
+
+        private static void BoundaryStoneRow(Vector3 a, Vector3 b, Vector3 outward, MainlandMesh details,
+            Func<Vector3, Vector3?> surface, System.Random random)
+        {
+            Vector3 along = b - a; along.y = 0;
+            float length = along.magnitude;
+            along = along.normalized;
+            float cursor = 0.08f;
+            string[] colors = { "A49786", "B7A994", "B2A17A", "9F947E", "8C9271", "A4A180" };
+            for (int i = 0; cursor < length - 0.3f; i++)
+            {
+                float Next() => (float)random.NextDouble();
+                var size = new Vector3(0.32f + Next() * 0.38f, 0.30f + Next() * 0.20f, 0.32f + Next() * 0.38f);
+                var rotation = Quaternion.Euler(-12 + Next() * 24, Next() * 360, -10 + Next() * 20);
+                var stone = new MainlandMesh();
+                stone.FieldStone(Vector3.zero, size, rotation, MainlandColor(colors[random.Next(colors.Length)]), random);
+                float min = float.PositiveInfinity, max = float.NegativeInfinity;
+                foreach (var point in stone.vertices)
+                { float t = Vector3.Dot(point, along); min = Mathf.Min(min, t); max = Mathf.Max(max, t); }
+                if (cursor + max - min > length - 0.08f) break;
+                Vector3 center = a + along * (cursor - min) + outward * (0.25f + Next() * 0.12f);
+                // Only every fifth gap overlaps, forming a clustered pair. All other
+                // groups have 16-35 cm of daylight, rather than a continuous curb.
+                // Advance even when a candidate is clipped, preserving the seeded scatter.
+                cursor += max - min + (i % 5 == 1 ? -0.06f : 0.16f + Next() * 0.19f);
+                var foot = surface(center);
+                if (!foot.HasValue) continue;
+                // The sand's side edges extend lakeward beyond the turning mainland coast.
+                // Require land under the whole tilted rock, not just its centre. Checking
+                // the footprint bounds also keeps facets from bridging a coastal corner.
+                var low = center; var high = center;
+                foreach (var vertex in stone.vertices)
+                {
+                    low = Vector3.Min(low, center + vertex);
+                    high = Vector3.Max(high, center + vertex);
+                }
+                if (!surface(new Vector3(low.x, 0, low.z)).HasValue
+                    || !surface(new Vector3(low.x, 0, high.z)).HasValue
+                    || !surface(new Vector3(high.x, 0, low.z)).HasValue
+                    || !surface(new Vector3(high.x, 0, high.z)).HasValue) continue;
+                center = foot.Value + Vector3.up * (size.y * 0.14f - 0.035f);
+                for (int v = 0; v < stone.vertices.Count; v += 3)
+                    details.Face(center + stone.vertices[v], center + stone.vertices[v + 1], center + stone.vertices[v + 2], stone.colors[v]);
             }
         }
 
@@ -322,6 +387,33 @@ namespace EyesOnTheLight.EditorTools
                     Face(p, center + Vector3.up * size.y, q, facet);
                     Face(q, center - Vector3.up * size.y, p, facet);
                 }
+            }
+            public void FieldStone(Vector3 center, Vector3 size, Quaternion rotation, Color color, System.Random random)
+            {
+                const int sides = 7;
+                var lower = new Vector3[sides]; var upper = new Vector3[sides];
+                for (int i = 0; i < sides; i++)
+                {
+                    float angle = i * Mathf.PI * 2 / sides;
+                    float radius = 0.42f + (float)random.NextDouble() * 0.08f;
+                    lower[i] = new Vector3(Mathf.Cos(angle) * radius, -0.22f - (float)random.NextDouble() * 0.06f, Mathf.Sin(angle) * radius);
+                    radius = 0.23f + (float)random.NextDouble() * 0.11f;
+                    upper[i] = new Vector3(Mathf.Cos(angle) * radius, 0.18f + (float)random.NextDouble() * 0.07f, Mathf.Sin(angle) * radius);
+                }
+                var top = new Vector3(0.05f, 0.43f, -0.05f);
+                var bottom = new Vector3(0, -0.45f, 0);
+                for (int i = 0; i < sides; i++)
+                {
+                    int next = (i + 1) % sides;
+                    Color facet = color * (0.90f + 0.04f * (i % 3)); facet.a = 1;
+                    Emit(lower[i], upper[i], upper[next], facet);
+                    Emit(lower[i], upper[next], lower[next], facet);
+                    Emit(upper[i], top, upper[next], color);
+                    Emit(lower[next], bottom, lower[i], facet);
+                }
+                void Emit(Vector3 a, Vector3 b, Vector3 c, Color facet) => Face(
+                    center + rotation * Vector3.Scale(size, a), center + rotation * Vector3.Scale(size, b),
+                    center + rotation * Vector3.Scale(size, c), facet);
             }
         }
     }

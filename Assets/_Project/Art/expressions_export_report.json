@@ -12,7 +12,7 @@
     },
     "Disciple_L_Awe": {
       "tris": 2257,
-      "kb": 75.2,
+      "kb": 75.1,
       "qa_pass": true
     },
     "Disciple_R_Worried": {
@@ -27,7 +27,7 @@
     },
     "Disciple_R_Awe": {
       "tris": 1757,
-      "kb": 61.6,
+      "kb": 61.4,
       "qa_pass": true
     },
     "Disciple_Standing_B_Worried": {
@@ -42,7 +42,7 @@
     },
     "Disciple_Standing_B_Awe": {
       "tris": 1386,
-      "kb": 43.5,
+      "kb": 43.4,
       "qa_pass": true
     },
     "Disciple_Standing_D_Worried": {

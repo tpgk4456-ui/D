@@ -1,0 +1,14 @@
+{
+  "distance_metres": 4,
+  "reference_vertical_fov_degrees": 100,
+  "reference_view_height_pixels": 1440,
+  "head_height_metres": 0.34,
+  "head_height_pixels": 51.35,
+  "image_pixels": [
+    1024,
+    240
+  ],
+  "character": "rower_c",
+  "enlarged": false,
+  "projection": "orthographic comparison at reference central-view pixel density"
+}

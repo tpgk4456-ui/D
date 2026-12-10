@@ -963,6 +963,101 @@ namespace EyesOnTheLight.Tests
             Assert.That(All<StormLightning>(), Is.Empty);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void WoodenBoomClearsHorizonInBoatAndDialogueFramingAndStillCrossesTheHead(bool dialogue)
+        {
+            Open(1);
+            var camera = One<XROrigin>().Camera;
+            camera.aspect = SceneSnapshot.Width / (float)SceneSnapshot.Height;
+            var boom = One<SwingingBoom>();
+            var visual = boom.transform.Find("Faceted Wooden Boom");
+            Assert.That(visual, Is.Not.Null);
+            var mesh = visual.GetComponent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.name, Is.Not.EqualTo("Cube"));
+            Assert.That(mesh.vertexCount, Is.GreaterThan(24));
+            Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(160));
+            Assert.That(AssetDatabase.Contains(mesh), Is.True);
+            Assert.That(mesh.isReadable, Is.True, "Generated spar survives scene saving with its CPU geometry intact");
+            var material = visual.GetComponent<Renderer>().sharedMaterial;
+            Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/VertexColorLowPoly"));
+            Assert.That(material, Is.SameAs(boom.transform.parent.Find("Boat_Storm").GetComponentInChildren<Renderer>().sharedMaterial));
+            Assert.That(mesh.colors.All(c => c.a == 1f), Is.True);
+            Assert.That(mesh.colors.Select(c => c.r).Distinct().Count(), Is.GreaterThan(3));
+            Assert.That(visual.GetComponentsInChildren<Collider>(), Is.Empty);
+            Assert.That(boom.transform.localPosition, Is.EqualTo(new Vector3(0, 1.72f, 1.77f)));
+            Assert.That(boom.transform.localScale, Is.EqualTo(new Vector3(1, 1, 1.5f)));
+            var trigger = boom.GetComponent<BoxCollider>();
+            Assert.That(trigger.center, Is.EqualTo(new Vector3(0, 0.1f, -2.1f)));
+            Assert.That(trigger.size, Is.EqualTo(new Vector3(0.35f, 0.4f, 4.2f)));
+            Assert.That(boom.swingAngle, Is.EqualTo(65f));
+            Assert.That(boom.swingDuration, Is.EqualTo(1f));
+            Assert.That(boom.warningDuration, Is.EqualTo(1.5f));
+            var authoredPose = boom.transform.localRotation;
+            boom.Configure(boom.boatProgress, boom.pose, boom.pivot, boom.creak, boom.minInterval, boom.maxInterval);
+            Assert.That(Quaternion.Angle(boom.transform.localRotation, authoredPose), Is.LessThan(0.01f));
+            if (dialogue)
+            {
+                var story = StoryDirector.Instance;
+                story.LoadScene("S1", camera.transform);
+                story.PlaySequence(new[] { "S1_01", "S1_02", "S1_03", "S1_04", "S1_05", "S1_06" });
+                story.Dialogue.Advance();
+                story.Dialogue.RefreshPresentation();
+            }
+            foreach (float yaw in new[] { -boom.swingAngle, boom.swingAngle })
+            {
+                boom.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler) * Quaternion.Euler(0, yaw, 0);
+                var visible = new System.Collections.Generic.List<Vector3>();
+                var nearHorizon = new System.Collections.Generic.List<float>();
+                // Use the rendered shaft's full radius, not just a bounding-box corner.
+                for (int i = 0; i <= 420; i++)
+                {
+                    float distance = i * 0.01f;
+                    Vector3 point = visual.TransformPoint(new Vector3(0, 0.1f, -distance));
+                    Vector3 screen = camera.WorldToViewportPoint(point);
+                    if (screen.z <= 0 || screen.x < 0 || screen.x > 1 || screen.y < 0 || screen.y > 1) continue;
+                    visible.Add(screen);
+                    Vector3 delta = point - camera.transform.position;
+                    float elevation = Mathf.Atan2(delta.y, new Vector2(delta.x, delta.z).magnitude) * Mathf.Rad2Deg;
+                    float radiusAngle = Mathf.Atan2(0.114f, delta.magnitude) * Mathf.Rad2Deg;
+                    if (Mathf.Abs(elevation) <= 2f + radiusAngle) nearHorizon.Add(screen.x);
+                }
+                Assert.That(visible.Count, Is.GreaterThan(20));
+                float span = visible.Max(p => p.x) - visible.Min(p => p.x);
+                Assert.That(span, Is.InRange(0.25f, 0.55f), "A spar may leave one side of the view, never span the whole image");
+                float horizonSpan = nearHorizon.Count == 0 ? 0 : nearHorizon.Max() - nearHorizon.Min();
+                Assert.That(horizonSpan, Is.LessThan(0.15f), "Only the mast junction may cross the +/-2 degree horizon band");
+                Vector3 slope = visible.Last() - visible.First();
+                float angle = Mathf.Atan2(Mathf.Abs(slope.y), Mathf.Abs(slope.x) * camera.aspect) * Mathf.Rad2Deg;
+                Assert.That(angle, Is.GreaterThan(10f), "Visible spar must read diagonally in both resting poses");
+            }
+            boom.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler);
+            Vector3 localHead = boom.transform.InverseTransformPoint(camera.transform.position);
+            Assert.That(new Bounds(trigger.center, trigger.size).Contains(localHead), Is.True, "Yaw-zero swing still reaches the standing head");
+            Assert.That(boom.creak.clip.name, Is.EqualTo("boom_creak"));
+        }
+
+        [Test]
+        public void WoodenBoomMeshHasTaperedFacetsLashingsAndNoDegenerateFaces()
+        {
+            var data = typeof(SceneBuilder).GetMethod("BoomSparMesh", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
+            var vertices = (System.Collections.Generic.List<Vector3>)data.GetType().GetField("vertices").GetValue(data);
+            var colors = (System.Collections.Generic.List<Color>)data.GetType().GetField("colors").GetValue(data);
+            Assert.That(vertices.Count / 3, Is.EqualTo(128));
+            Assert.That(colors.All(c => c.a == 1f), Is.True);
+            foreach (float distance in new[] { 0f, 4.2f })
+            {
+                float radius = vertices.Where(p => Mathf.Abs(p.z + distance) < 0.0001f).Max(p => new Vector2(p.x, p.y - 0.1f).magnitude);
+                Assert.That(radius, Is.EqualTo(distance == 0 ? 0.1f : 0.065f).Within(0.0001f));
+            }
+            foreach (float band in new[] { 0.42f, 3.25f })
+                Assert.That(vertices.Where(p => Mathf.Abs(p.z + band) < 0.036f)
+                    .Max(p => new Vector2(p.x, p.y - 0.1f).magnitude),
+                    Is.GreaterThan(Mathf.Lerp(0.1f, 0.065f, band / 4.2f) + 0.01f), "Lashings have real relief");
+            for (int i = 0; i < vertices.Count; i += 3)
+                Assert.That(Vector3.Cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]).sqrMagnitude, Is.GreaterThan(0.000000000001f));
+        }
+
         private static void Open(int index) => EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[index], OpenSceneMode.Single);
         private static T[] All<T>() where T : Component => SceneManager.GetActiveScene().GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();

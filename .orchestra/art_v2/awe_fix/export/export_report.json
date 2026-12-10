@@ -1,0 +1,88 @@
+{
+  "assets": {
+    "Disciple_L_Awe": {
+      "tris": 2257,
+      "kb": 75.1,
+      "qa_pass": true
+    },
+    "Disciple_R_Awe": {
+      "tris": 1757,
+      "kb": 61.4,
+      "qa_pass": true
+    },
+    "Disciple_Standing_B_Awe": {
+      "tris": 1386,
+      "kb": 43.4,
+      "qa_pass": true
+    },
+    "Disciple_Standing_D_Awe": {
+      "tris": 1426,
+      "kb": 45.5,
+      "qa_pass": true
+    }
+  },
+  "qa": {
+    "Disciple_L_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 3,
+      "warning_details": [
+        "Arms: 11 n-gons",
+        "Body: 84 n-gons",
+        "asset lowest point z=-0.045 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Oar blade tips dip 4.5 cm below the waterline; the seated figures' feet remain at z=0."
+      ]
+    },
+    "Disciple_R_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 3,
+      "warning_details": [
+        "Arms: 11 n-gons",
+        "Body: 18 n-gons",
+        "asset lowest point z=-0.045 (not resting on ground plane z=0)"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Oar blade tips dip 4.5 cm below the waterline; the seated figures' feet remain at z=0."
+      ]
+    },
+    "Disciple_Standing_B_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 1,
+      "warning_details": [
+        "Figure: 26 n-gons"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them."
+      ]
+    },
+    "Disciple_Standing_D_Awe": {
+      "pass": true,
+      "profile": "game",
+      "errors": [],
+      "accepted": [],
+      "warnings": 2,
+      "warning_details": [
+        "Figure: 30 n-gons",
+        "hidden back-to-back faces: Figure (27 pairs) - delete to save tris"
+      ],
+      "warning_acceptance": [
+        "Planar rigid garment/turban caps and the oar blade keep original topology; FBX triangulates them.",
+        "Overlapping faceted turban wraps and crown; retained for the layered cloth silhouette."
+      ]
+    }
+  }
+}

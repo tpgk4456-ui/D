@@ -55,11 +55,14 @@ namespace EyesOnTheLight.Tests
             {
                 Assert.That(filter.gameObject.isStatic, Is.True);
                 Assert.That(AssetDatabase.Contains(filter.sharedMesh), Is.True);
+                Assert.That(filter.sharedMesh.isReadable, Is.True, "Saved generated meshes remain available to editor checks");
                 Assert.That(filter.GetComponent<Renderer>().sharedMaterial, Is.SameAs(material));
                 Assert.That(filter.sharedMesh.colors, Has.Length.EqualTo(filter.sharedMesh.vertexCount));
                 Assert.That(filter.sharedMesh.colors.All(c => c.a == 1f), Is.True, "Terrain responds to departure sunset");
             }
             var ground = root.GetComponentInChildren<MeshCollider>();
+            Assert.That(AssetDatabase.Contains(ground.sharedMesh), Is.True);
+            Assert.That(ground.sharedMesh.isReadable, Is.True, "Collision mesh remains available for cooking and rebuilds");
             var terrain = filters.Single(f => f.name == "S0 Mainland Land").sharedMesh;
             Assert.That(terrain.normals.All(n => n.y > 0), Is.True, "Rendered terrain must face up");
             Assert.That(ground.sharedMesh, Is.Not.SameAs(terrain), "Physics uses a separately tessellated mesh");
@@ -170,6 +173,155 @@ namespace EyesOnTheLight.Tests
             {
                 var a = vertices[i]; var b = vertices[i + 1]; var c = vertices[i + 2];
                 Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3), Is.GreaterThan(0));
+            }
+        }
+
+        [TestCase(23)]
+        [TestCase(92)]
+        [TestCase(213)]
+        public void FieldStonesHaveIrregularOutwardFacingFacets(int seed)
+        {
+            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
+            var mesh = Activator.CreateInstance(type, true);
+            type.GetMethod("FieldStone").Invoke(mesh, new object[] {
+                Vector3.zero, new Vector3(0.6f, 0.4f, 0.5f), Quaternion.identity, Color.white, new System.Random(seed) });
+            var vertices = (List<Vector3>)type.GetField("vertices").GetValue(mesh);
+            Assert.That(vertices.Count / 3, Is.EqualTo(28));
+            for (int i = 0; i < vertices.Count; i += 3)
+            {
+                var a = vertices[i]; var b = vertices[i + 1]; var c = vertices[i + 2];
+                Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3), Is.GreaterThan(0));
+            }
+            Assert.That(vertices.Select(p => p.y).Distinct().Count(), Is.GreaterThan(10), "Uneven rings must not form a regular prism");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void BoundaryStonesVaryInSizeAndRotationWithDaylightBetweenShortClusters(bool west)
+        {
+            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
+            var mesh = Activator.CreateInstance(type, true);
+            var a = new Vector3(-13.5f, 0.08f, -5.8f);
+            var b = west ? new Vector3(-13.5f, 0.08f, 10) : new Vector3(1.2f, 0.08f, -5.8f);
+            Vector3 along = (b - a).normalized;
+            Func<Vector3, Vector3?> surface = p => new Vector3(p.x, 0.115f, p.z); // Surface includes its 3.5 cm dressing offset.
+            typeof(SceneBuilder).GetMethod("BoundaryStoneRow", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null,
+                new object[] { a, b, west ? Vector3.left : Vector3.back, mesh, surface, new System.Random(200123) });
+            var vertices = (List<Vector3>)type.GetField("vertices").GetValue(mesh);
+            var colors = (List<Color>)type.GetField("colors").GetValue(mesh);
+            const int verticesPerStone = 28 * 3;
+            Assert.That(vertices.Count % verticesPerStone, Is.Zero);
+            Assert.That(vertices.Count / verticesPerStone, Is.GreaterThan(15));
+            Assert.That(colors.All(c => c.a == 1f), Is.True);
+            Assert.That(colors.Distinct().Count(), Is.GreaterThan(6));
+            var widths = new HashSet<int>(); var rotations = new HashSet<Vector3Int>();
+            float runStart = 0, runEnd = 0;
+            int pairs = 0, gaps = 0;
+            for (int i = 0; i < vertices.Count; i += verticesPerStone)
+            {
+                var stone = vertices.Skip(i).Take(verticesPerStone).ToArray();
+                float low = stone.Min(p => Vector3.Dot(p - a, along)), high = stone.Max(p => Vector3.Dot(p - a, along));
+                widths.Add(Mathf.RoundToInt((high - low) * 1000));
+                rotations.Add(Vector3Int.RoundToInt(Vector3.Cross(stone[1] - stone[0], stone[2] - stone[0]).normalized * 100));
+                Assert.That(high - low, Is.InRange(0.25f, 0.85f));
+                Assert.That(stone.Min(p => p.y), Is.LessThan(0.08f), "Lower facets sink below the ground");
+                Assert.That(stone.Max(p => p.y), Is.InRange(0.16f, 0.45f), "Low border, not a retaining wall");
+                if (i == 0) { runStart = low; runEnd = high; }
+                else if (low <= runEnd + 0.025f) { pairs++; runEnd = Mathf.Max(runEnd, high); }
+                else
+                {
+                    Assert.That(low - runEnd, Is.InRange(0.15f, 0.36f));
+                    Assert.That(runEnd - runStart, Is.LessThan(2f), "No continuous curb longer than two metres");
+                    gaps++; runStart = low; runEnd = high;
+                }
+            }
+            Assert.That(runEnd - runStart, Is.LessThan(2f));
+            Assert.That(widths.Count, Is.GreaterThan(10));
+            Assert.That(rotations.Count, Is.GreaterThan(10));
+            Assert.That(pairs, Is.GreaterThan(1));
+            Assert.That(gaps, Is.GreaterThan(10));
+        }
+
+        [Test]
+        public void EverySavedBoundaryStoneHasMainlandDirectlyBeneathItsWholeFootprint()
+        {
+            var root = OpenMainland(); // Reopen saved assets and sync before querying native physics.
+            var land = root.GetComponentInChildren<MeshCollider>();
+            var sand = UnityEngine.Object.FindAnyObjectByType<ShoreWalkArea>().sand.sharedMesh;
+            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
+            var data = Activator.CreateInstance(type, true);
+            Func<Vector3, Vector3?> surface = p => land.Raycast(
+                new Ray(new Vector3(p.x, 150, p.z), Vector3.down), out var hit, 300)
+                ? new Vector3(p.x, hit.point.y + 0.035f, p.z) : (Vector3?)null;
+            // Recover the stone section's length without assuming a fixed scatter count.
+            typeof(SceneBuilder).GetMethod("InlandBoundaryStones", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { sand, data, surface });
+            var expected = (List<Vector3>)type.GetField("vertices").GetValue(data);
+            const int verticesPerStone = 28 * 3;
+            Assert.That(expected.Count % verticesPerStone, Is.Zero);
+            Assert.That(expected.Count / verticesPerStone, Is.GreaterThan(20), "Keep a visible inland border");
+            var dressing = root.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "S0 Mainland Dressing");
+            // The combined mesh starts with 48 path quads, followed by the boundary stones.
+            var saved = dressing.sharedMesh.vertices.Skip(48 * 6).Take(expected.Count)
+                .Select(dressing.transform.TransformPoint).ToArray();
+            Assert.That(saved.Select(p => new Vector2(p.x, p.z)),
+                Is.EqualTo(expected.Select(p => new Vector2(p.x, p.z))));
+            Assert.That(surface(new Vector3(-10.86f, 0, -6.16f)), Is.Null, "Original lakeward candidate has no mainland");
+            for (int i = 0; i < saved.Length; i += verticesPerStone)
+            {
+                var stone = saved.Skip(i).Take(verticesPerStone).ToArray();
+                AssertLand(stone.Aggregate(Vector3.zero, (sum, p) => sum + p) / verticesPerStone);
+                foreach (var point in stone) AssertLand(point);
+                for (int v = 0; v < stone.Length; v += 3)
+                    AssertLand((stone[v] + stone[v + 1] + stone[v + 2]) / 3);
+            }
+
+            void AssertLand(Vector3 point)
+            {
+                Assert.That(land.Raycast(new Ray(new Vector3(point.x, 150, point.z), Vector3.down), out _, 300),
+                    Is.True, "Boundary stone over water at " + point);
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BoundaryStoneRowSkipsMissingLandAndUnsupportedFootprints(bool supportCentres)
+        {
+            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
+            var data = Activator.CreateInstance(type, true);
+            int samples = 0;
+            // The strip supports every centre, but its edge cannot support a whole rock.
+            Func<Vector3, Vector3?> surface = p =>
+            {
+                samples++;
+                return supportCentres && Mathf.Abs(p.z + 6.11f) < 0.061f
+                    ? new Vector3(p.x, 0.115f, p.z) : (Vector3?)null;
+            };
+            Assert.DoesNotThrow(() => typeof(SceneBuilder).GetMethod("BoundaryStoneRow", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { new Vector3(-13.5f, 0, -5.8f), new Vector3(1.2f, 0, -5.8f),
+                    Vector3.back, data, surface, new System.Random(200123) }));
+            Assert.That(samples, Is.GreaterThan(15), "Missing land must not stall the scatter cursor");
+            Assert.That((List<Vector3>)type.GetField("vertices").GetValue(data), Is.Empty);
+        }
+
+        [TestCase(-13.5f, -4f, -1f, 0f)]
+        [TestCase(-13.5f, 2f, -1f, 0f)]
+        [TestCase(-13.5f, 8f, -1f, 0f)]
+        [TestCase(-13f, -5.8f, 0f, -1f)]
+        [TestCase(-13f, 10f, 0f, 1f)]
+        public void MainlandSandSeamHasNoVerticalStep(float x, float z, float outX, float outZ)
+        {
+            var land = OpenMainland().GetComponentInChildren<MeshCollider>();
+            var edge = new Vector3(x, 0, z); var outward = new Vector3(outX, 0, outZ);
+            float before = Height(-0.02f), after = Height(0.02f);
+            Assert.That(Mathf.Abs(after - before), Is.LessThan(0.025f), "Continuous shallow terrain across the former curb");
+            Assert.That(Height(0), Is.LessThan(0.035f), "Original sand covers the join");
+
+            float Height(float distance)
+            {
+                var point = edge + outward * distance;
+                Assert.That(land.Raycast(new Ray(point + Vector3.up * 100, Vector3.down), out var hit, 200), Is.True);
+                return hit.point.y;
             }
         }
 

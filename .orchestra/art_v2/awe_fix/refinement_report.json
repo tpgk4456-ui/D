@@ -1,0 +1,146 @@
+{
+  "A_standing_1503": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  },
+  "B_standing_1504": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  },
+  "C_standing_1505": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  },
+  "D_standing_1506": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  },
+  "A_rower_1401": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077674269676208
+    }
+  },
+  "C_rower_1401": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077674269676208
+    }
+  },
+  "B_standing_1616": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  },
+  "D_standing_1618": {
+    "all_non_mouth_geometry_and_colours_unchanged": true,
+    "before_visibility": {
+      "visible": 916,
+      "total": 1026,
+      "fraction": 0.8927875243664717
+    },
+    "after_visibility": {
+      "visible": 1026,
+      "total": 1026,
+      "fraction": 1.0
+    },
+    "surface": {
+      "symmetric_and_centred": true,
+      "unoccluded_samples": 216,
+      "minimum_support_clearance": 0.012077748775482178
+    }
+  }
+}

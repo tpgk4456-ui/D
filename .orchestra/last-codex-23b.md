@@ -1,0 +1,5 @@
+Fixed the coast overrun: stones now skip unsupported centres and footprints deterministically. `Surface()` remains strict for other dressing.
+
+Changed [mainland placement](/C:/Users/USER/orchestra-test/vr_project/EyesOnTheLight/Assets/_Project/Editor/SceneBuilder.Mainland.cs), [mainland tests](/C:/Users/USER/orchestra-test/vr_project/EyesOnTheLight/Assets/_Project/Tests/EditMode/MainlandSceneTests.cs), and [boom tests](/C:/Users/USER/orchestra-test/vr_project/EyesOnTheLight/Assets/_Project/Tests/EditMode/SceneBuilderTests.cs). Added saved-scene land-beneath-every-stone coverage and mesh readability checks. Reviewed StormRig, physics synchronization, and asset saving.
+
+Verified: **Roslyn 0 errors / 0 warnings**, **110 standalone tests passed**, geometry probes passed. Native Unity rerun remains pending. Task 24 and `_preview_copy` are untouched.

@@ -1,0 +1,3 @@
+Updated Awe with raised arches, wider eyes/glints, and a taller, softened open mouth. Re-exported all four Awe FBXs and regenerated both sheets plus the [51-pixel distance check](C:/Users/USER/orchestra-test/vr_project/EyesOnTheLight/.orchestra/art_v2/expressions_distance.png).
+
+Blender QA and all 15 expression round trips pass. Triangle counts, rigid parts, and import settings remain unchanged; retained warnings are documented. Unity tests couldn’t run in this sandbox; C# and Unity tests were untouched.

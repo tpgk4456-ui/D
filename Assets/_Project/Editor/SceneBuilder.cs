@@ -392,8 +392,7 @@ namespace EyesOnTheLight.EditorTools
             CreateStormDecoration(boat, weather, palette);
             // Pivot on the mast at head height; angle 0 is the boom's crossing over the player.
             var boomRoot = Child("SwingingBoom Pivot", boat, new Vector3(0f, 1.72f, 1.77f));
-            // Extend the visual and its trigger together to retain the ducking hazard
-            // at the revised stern standing position.
+            // Retain the trigger's reach to the stern standing position.
             boomRoot.transform.localScale = new Vector3(1f, 1f, 1.5f);
             var boom = boomRoot.AddComponent<SwingingBoom>();
             boom.boatProgress = progress;
@@ -406,13 +405,16 @@ namespace EyesOnTheLight.EditorTools
             boom.GetComponent<Rigidbody>().isKinematic = true;
             boom.GetComponent<Rigidbody>().useGravity = false;
             // The imported Boom combines the shaft, hanging sail and yard in ONE mesh.
-            // Replace its visual with a bare spar; retain the exact pivot, trigger and swing.
-            Primitive("Bare Swinging Boom", PrimitiveType.Cube, boomRoot.transform, new Vector3(0f, 0.1f, -2.1f),
-                new Vector3(0.16f, 0.16f, 4.2f), palette.wood, false);
+            // Replace its visual with a lit wooden spar; keep the collider and swing timing.
+            CreateBoomArt(boomRoot.transform, palette);
             // Save the same off-centre resting pose used at runtime, without baking it into
             // the swing's centre when Start configures the deserialized component again.
             boom.useAuthoredRest = true;
-            boomRoot.transform.localRotation = Quaternion.Euler(0f, -boom.swingAngle, 0f);
+            // Cant the swing plane around the boat's longitudinal axis, never the camera.
+            // At yaw zero the shaft still crosses the stern at the original head height;
+            // at either waiting endpoint it slopes clearly away from the horizon.
+            boom.authoredRestEuler = new Vector3(0f, 0f, 14f);
+            boomRoot.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler) * Quaternion.Euler(0f, -boom.swingAngle, 0f);
             for (int i = 0; i < 2; i++)
             {
                 // Bodies face +Z (the bow) in the FBX. Arms/oars stay in the boat frame,
