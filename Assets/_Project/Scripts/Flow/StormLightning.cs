@@ -33,8 +33,11 @@ namespace EyesOnTheLight.Flow
         private Renderer[] boltRenderers;
         private Color[] boltColors;
         private Vector3 boltCenter;
-        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
-        private readonly MaterialPropertyBlock skyBefore = new MaterialPropertyBlock();
+        // Created lazily: Unity forbids MaterialPropertyBlock construction in field initializers.
+        private MaterialPropertyBlock blockStorage;
+        private MaterialPropertyBlock skyBeforeStorage;
+        private MaterialPropertyBlock block => blockStorage ??= new MaterialPropertyBlock();
+        private MaterialPropertyBlock skyBefore => skyBeforeStorage ??= new MaterialPropertyBlock();
 
         private void Start()
         {

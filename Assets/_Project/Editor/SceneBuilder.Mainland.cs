@@ -16,12 +16,14 @@ namespace EyesOnTheLight.EditorTools
             var root = new GameObject("S0 Mainland Terrain");
             root.isStatic = true;
             var ground = new MainlandMesh();
+            var collision = new MainlandMesh();
             var details = new MainlandMesh();
             var random = new System.Random(200120);
             float[] rows = { -1500, -900, -600, -420, -300, -210, -150, -105, -75, -55, -40, -28, -20, -15, -12,
                 -10, -8.5f, -7, -5.8f, -4, -1, 2, 5, 8, 10, 11.5f, 13, 16, 20, 25, 31,
                 38, 45, 51, 56, 62, 70, 82, 100, 125, 160, 210, 300, 420, 600, 900, 1500 };
-            float[] depths = { 0, 0.7f, 1.8f, 3, 5, 8, 12, 17, 23, 31, 42, 55, 72, 95,
+            // Sample the inland sand edge (-13.5) and the first dry rise (-14.2) exactly.
+            float[] depths = { 0, 0.6f, 0.7f, 1.3f, 1.8f, 3, 5, 8, 12, 17, 23, 31, 42, 55, 72, 95,
                 125, 165, 220, 290, 380, 500, 650, 900, 1300, 1800 };
             var samples = new Vector3[rows.Length, depths.Length];
             // Sample the existing hills so the new land passes underneath them, including the
@@ -38,20 +40,19 @@ namespace EyesOnTheLight.EditorTools
                     {
                         float z = rows[row];
                         float x = MainlandCoast(z) - depths[col];
-                        // Keep the shoreline and sand seam exact; break up the inland grid.
-                        if (col > 3 && row > 0 && row < rows.Length - 1)
-                        {
+                        // Keep each row at a single Z. Independent Z jitter folds triangles
+                        // where the coast turns sharply, producing downward-facing ground.
+                        if (depths[col] > 3 && row > 0 && row < rows.Length - 1)
                             x += ((float)random.NextDouble() - 0.5f) * Mathf.Min(3, depths[col] * 0.08f);
-                            z += ((float)random.NextDouble() - 0.5f) * Mathf.Min(2, (rows[row + 1] - rows[row - 1]) * 0.15f);
-                        }
                         float inland = MainlandCoast(z) - x;
                         float rise = Mathf.SmoothStep(0, 1, inland / 32f);
                         float rolling = 3.5f + 5f * Mathf.PerlinNoise(x * 0.017f + 37, z * 0.019f + 91)
                             + 7f * Mathf.PerlinNoise(x * 0.007f + 13, z * 0.008f + 53);
-                        float y = Mathf.Lerp(-0.24f, 0.65f, Mathf.SmoothStep(0, 1, inland / 3f)) + rise * rolling;
+                        float y = Mathf.Lerp(-0.24f, 0.65f, Mathf.SmoothStep(0, 1, inland / 1.8f)) + rise * rolling;
                         float outsideSand = Mathf.Max(0, -13.5f - x, -5.8f - z, z - 10f);
-                        // At/below the walk rectangle, stay beneath even the driest .035 m sand.
-                        y = Mathf.Min(y, 0.015f + 0.07f * outsideSand * outsideSand);
+                        // Stay under the .035 m sand at its edge, then rise smoothly inland.
+                        // Exact edge samples prevent the steeper rise from clipping the sand.
+                        y = Mathf.Min(y, 0.015f + 0.25f * outsideSand * outsideSand);
                         if (z >= 48 && SampleLand(hillColliders, x, z, out float hillY))
                             // Leave clearance for interpolation between the coarse hill samples;
                             // the original hill surface and its crowd/prayer paths stay on top.
@@ -66,7 +67,7 @@ namespace EyesOnTheLight.EditorTools
                         if ((row + col) % 2 == 0) { TerrainFace(a, b, d); TerrainFace(a, d, c); }
                         else { TerrainFace(a, b, c); TerrainFace(b, d, c); }
                     }
-                var land = SaveMainlandMesh(root.transform, "S0 Mainland Land", ground, palette.shoreLowPoly, true);
+                var land = SaveMainlandMesh(root.transform, "S0 Mainland Land", ground, palette.shoreLowPoly, collision);
                 var landCollider = land.GetComponent<MeshCollider>();
                 Physics.SyncTransforms();
 
@@ -106,7 +107,7 @@ namespace EyesOnTheLight.EditorTools
                 House(new Vector3(-64, 0, -28), 0.85f);
                 if (ground.TriangleCount + details.TriangleCount >= 25000)
                     throw new InvalidOperationException("Combined mainland geometry exceeds the Quest triangle budget.");
-                SaveMainlandMesh(root.transform, "S0 Mainland Dressing", details, palette.shoreLowPoly, false);
+                SaveMainlandMesh(root.transform, "S0 Mainland Dressing", details, palette.shoreLowPoly);
                 // The rig already uses a 1200 m far plane. Warm, subtle haze softens the new
                 // horizon while the shared lit shader continues to respond to Sunset().
                 RenderSettings.fog = true;
@@ -121,6 +122,8 @@ namespace EyesOnTheLight.EditorTools
                         : slope < 0.85f ? new[] { "9F947E", "A49786", "78815E" }
                         : new[] { "6C8051", "7D8C51", "9B985F", "78815E" };
                     ground.Face(a, b, c, MainlandColor(colors[random.Next(colors.Length)]));
+                    // Keep the coarse horizon rendering, but never cook its huge triangles.
+                    collision.ColliderFace(a, b, c);
                 }
                 Vector3 Surface(Vector3 point)
                 {
@@ -203,7 +206,7 @@ namespace EyesOnTheLight.EditorTools
             return !float.IsNegativeInfinity(y);
         }
 
-        private static GameObject SaveMainlandMesh(Transform parent, string name, MainlandMesh data, Material material, bool collision)
+        private static Mesh SaveMainlandMeshAsset(string name, MainlandMesh data)
         {
             if (data.TriangleCount >= 25000) throw new InvalidOperationException("Mainland mesh exceeds the Quest triangle budget.");
             string path = GeneratedFolder + "/" + name + ".asset";
@@ -213,12 +216,18 @@ namespace EyesOnTheLight.EditorTools
             mesh.SetVertices(data.vertices); mesh.SetColors(data.colors); mesh.SetTriangles(data.triangles, 0);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        private static GameObject SaveMainlandMesh(Transform parent, string name, MainlandMesh data, Material material, MainlandMesh collision = null)
+        {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.isStatic = true;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshFilter>().sharedMesh = SaveMainlandMeshAsset(name, data);
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            if (collision) go.AddComponent<MeshCollider>().sharedMesh = mesh;
+            if (collision != null)
+                go.AddComponent<MeshCollider>().sharedMesh = SaveMainlandMeshAsset(name + " Collision", collision);
             return go;
         }
 
@@ -269,6 +278,29 @@ namespace EyesOnTheLight.EditorTools
                 vertices.Add(a); vertices.Add(b); vertices.Add(c);
                 colors.Add(color); colors.Add(color); colors.Add(color);
                 triangles.Add(start); triangles.Add(start + 1); triangles.Add(start + 2);
+            }
+            public void ColliderFace(Vector3 a, Vector3 b, Vector3 c)
+            {
+                // Split the longest edge until every edge is <=250 m, comfortably below
+                // PhysX's 500 m warning. Midpoints preserve the rendered surface exactly.
+                const float edgeLimitSquared = 250f * 250f;
+                float ab = (b - a).sqrMagnitude, bc = (c - b).sqrMagnitude, ca = (a - c).sqrMagnitude;
+                if (Mathf.Max(ab, bc, ca) <= edgeLimitSquared) { Face(a, b, c, Color.white); return; }
+                if (ab >= bc && ab >= ca)
+                {
+                    var mid = (a + b) * 0.5f;
+                    ColliderFace(a, mid, c); ColliderFace(mid, b, c);
+                }
+                else if (bc >= ca)
+                {
+                    var mid = (b + c) * 0.5f;
+                    ColliderFace(a, b, mid); ColliderFace(a, mid, c);
+                }
+                else
+                {
+                    var mid = (c + a) * 0.5f;
+                    ColliderFace(a, b, mid); ColliderFace(mid, b, c);
+                }
             }
             public void Box(Vector3 center, Vector3 size, Color color)
             {

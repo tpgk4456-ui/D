@@ -60,12 +60,33 @@ namespace EyesOnTheLight.Tests
                 Assert.That(filter.sharedMesh.colors.All(c => c.a == 1f), Is.True, "Terrain responds to departure sunset");
             }
             var ground = root.GetComponentInChildren<MeshCollider>();
-            Assert.That(ground.sharedMesh.normals.All(n => n.y > 0), Is.True);
+            var terrain = filters.Single(f => f.name == "S0 Mainland Land").sharedMesh;
+            Assert.That(terrain.normals.All(n => n.y > 0), Is.True, "Rendered terrain must face up");
+            Assert.That(ground.sharedMesh, Is.Not.SameAs(terrain), "Physics uses a separately tessellated mesh");
+            Assert.That(ground.sharedMesh.normals.All(n => n.y > 0), Is.True, "Collision terrain must face up");
+            AssertColliderEdges(ground.sharedMesh.vertices, ground.sharedMesh.triangles);
             var dressing = filters.Single(f => f.name == "S0 Mainland Dressing").sharedMesh;
             Assert.That(dressing.normals.Take(48 * 6).All(n => n.y > 0), Is.True, "Dirt path must face up");
             Assert.That(RenderSettings.fog, Is.True);
             Assert.That(RenderSettings.fogDensity, Is.InRange(0.002f, 0.005f));
             Assert.That(Camera.main.farClipPlane, Is.GreaterThanOrEqualTo(1000f));
+        }
+
+        [TestCase(-4f)]
+        [TestCase(2f)]
+        [TestCase(8f)]
+        public void MainlandStaysBelowSandAtTheEdgeThenRisesInland(float z)
+        {
+            var land = OpenMainland().GetComponentInChildren<MeshCollider>();
+            float previousHeight = float.NegativeInfinity;
+            foreach (float x in new[] { -13.5f, -13.6f, -13.8f, -14.2f, -14.7f })
+            {
+                Assert.That(land.Raycast(new Ray(new Vector3(x, 100, z), Vector3.down), out var hit, 200), Is.True);
+                if (x == -13.5f) Assert.That(hit.point.y, Is.LessThan(0.035f), "Keep the existing sand on top");
+                Assert.That(hit.point.y, Is.GreaterThanOrEqualTo(previousHeight - 0.001f), "Land rises smoothly inland");
+                previousHeight = hit.point.y;
+            }
+            Assert.That(previousHeight, Is.GreaterThan(0.1f), "Land clearly rises out of the water");
         }
 
         [TestCase(-14.2f, -4f)]
@@ -150,6 +171,40 @@ namespace EyesOnTheLight.Tests
                 var a = vertices[i]; var b = vertices[i + 1]; var c = vertices[i + 2];
                 Assert.That(Vector3.Dot(Vector3.Cross(b - a, c - a), (a + b + c) / 3), Is.GreaterThan(0));
             }
+        }
+
+        [Test]
+        public void MainlandColliderSubdivisionPreservesTheSurfaceAndAvoidsHugeTriangles()
+        {
+            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
+            var mesh = Activator.CreateInstance(type, true);
+            var a = new Vector3(-1500, 7, -1500);
+            var b = new Vector3(-3300, 19, -1500);
+            var c = new Vector3(-1500, 13, 1500);
+            type.GetMethod("ColliderFace").Invoke(mesh, new object[] { a, b, c });
+            var vertices = (List<Vector3>)type.GetField("vertices").GetValue(mesh);
+            var triangles = (List<int>)type.GetField("triangles").GetValue(mesh);
+            Assert.That(triangles.Count, Is.GreaterThan(3));
+            AssertColliderEdges(vertices.ToArray(), triangles.ToArray());
+            var normal = Vector3.Cross(b - a, c - a);
+            double projectedArea = 0;
+            for (int i = 0; i < vertices.Count; i += 3)
+            {
+                var faceNormal = Vector3.Cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]);
+                Assert.That(faceNormal.y, Is.GreaterThan(0), "Preserve upward winding");
+                projectedArea += faceNormal.y;
+            }
+            foreach (var vertex in vertices)
+                Assert.That(Mathf.Abs(Vector3.Dot(vertex - a, normal.normalized)), Is.LessThan(0.001f), "Stay on the source plane");
+            Assert.That(projectedArea, Is.EqualTo(normal.y).Within(1f), "Preserve the whole source triangle");
+        }
+
+        private static void AssertColliderEdges(Vector3[] vertices, int[] triangles)
+        {
+            for (int i = 0; i < triangles.Length; i += 3)
+                for (int edge = 0; edge < 3; edge++)
+                    Assert.That(Vector3.Distance(vertices[triangles[i + edge]], vertices[triangles[i + (edge + 1) % 3]]),
+                        Is.LessThanOrEqualTo(250.001f), "Collider edges stay below the 500 m PhysX warning threshold");
         }
     }
 }

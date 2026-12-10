@@ -1,0 +1,5 @@
+Root cause: **test harness input routing**. The headless run had no focused Game View, so Input System’s focus policy prevented injected B from reaching player input. `DesktopRig.Update()` forwarded false; manual `Step()` calls consequently added ingress without starting tosses.
+
+Changed only [StormBoatPlayTests.cs](C:/Users/USER/orchestra-test/vr_project/EyesOnTheLight/Assets/_Project/Tests/PlayMode/StormBoatPlayTests.cs:31): configure focus-independent dynamic input, restore settings in `finally`, and add press/release and repeat checks. Original assertions and tolerances remain intact.
+
+Verified: **Roslyn 0 errors / 0 warnings** across four assemblies; **106 standalone tests passed**. Unity PlayMode rerun remains for the orchestrator. Gameplay code, StormLightning’s lazy initialization, tasks 19–22, task-20 fix, and `_preview_copy` are untouched.

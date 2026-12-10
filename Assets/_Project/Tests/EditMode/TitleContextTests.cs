@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using EyesOnTheLight.EditorTools;
 using EyesOnTheLight.Flow;
@@ -33,7 +34,26 @@ namespace EyesOnTheLight.Tests
             {
                 Assert.That(value, Is.Not.Empty);
                 Assert.That(value, Does.Not.Contain("??"));
-                Assert.That(value, Does.Not.Contain("\uFFFD"));
+                // Mono's linguistic substring search can treat U+FFFD as ignorable.
+                // The char overload checks the actual Unicode code point ordinally.
+                Assert.That(value.IndexOf('\uFFFD'), Is.EqualTo(-1), value);
+            }
+            var utf8 = new UTF8Encoding(false, true);
+            foreach (string path in Directory.GetFiles(Path.Combine(root, "Resources"), "*.json", SearchOption.AllDirectories))
+            {
+                string json = File.ReadAllText(path, utf8); // Reject malformed UTF-8 too.
+                Assert.That(json.IndexOf('\uFFFD'), Is.EqualTo(-1), path);
+                if (!path.Contains(Path.DirectorySeparatorChar + "Dialogue" + Path.DirectorySeparatorChar)) continue;
+                var dialogue = DialogueDatabase.Parse(json);
+                foreach (var speaker in dialogue.Speakers.Values)
+                    Assert.That(speaker.Name.IndexOf('\uFFFD'), Is.EqualTo(-1), path + ": speaker");
+                foreach (var line in dialogue.Lines.Values)
+                    Assert.That(line.Text.IndexOf('\uFFFD'), Is.EqualTo(-1), path + ": " + line.Id);
+                foreach (var hint in dialogue.Hints.Values)
+                {
+                    Assert.That(hint.Text.IndexOf('\uFFFD'), Is.EqualTo(-1), path + ": " + hint.Id);
+                    Assert.That(hint.Desktop.IndexOf('\uFFFD'), Is.EqualTo(-1), path + ": desktop " + hint.Id);
+                }
             }
         }
 
