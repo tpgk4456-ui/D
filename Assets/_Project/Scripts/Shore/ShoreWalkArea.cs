@@ -9,6 +9,34 @@ namespace EyesOnTheLight.Shore
         private Vector3[] vertices;
         private int[] triangles;
 
+        // Unlike walking, a drop needs support under the entire prop, including at the waterline.
+        public bool TryDropGround(Vector3 point, Vector3 halfSize, out Vector3 ground)
+        {
+            ground = point;
+            if (sand == null) return false;
+            Vector3 candidate = Clamp(point);
+            Vector3 interior = Clamp(sand.bounds.center);
+            for (int step = 0; step <= 40; step++)
+            {
+                if (SupportsFootprint(candidate, halfSize, out ground)) return true;
+                candidate = Vector3.MoveTowards(candidate, interior, 0.15f);
+            }
+            return false;
+        }
+
+        private bool SupportsFootprint(Vector3 point, Vector3 halfSize, out Vector3 ground)
+        {
+            if (!TryGround(point, out ground)) return false;
+            for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    Vector3 sample = point + new Vector3(x * (halfSize.x + 0.1f), 0, z * (halfSize.z + 0.1f));
+                    if (!TryGround(sample, out var hit)) return false;
+                    ground.y = Mathf.Max(ground.y, hit.y);
+                }
+            return true;
+        }
+
         public bool TryGround(Vector3 point, out Vector3 ground)
         {
             if (sand != null && sand.Raycast(new Ray(new Vector3(point.x, 3f, point.z), Vector3.down), out var hit, 6f))

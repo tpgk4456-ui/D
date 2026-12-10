@@ -97,6 +97,34 @@ namespace EyesOnTheLight.Tests
             ExecuteEvents.ExecuteHierarchy(target, data, ExecuteEvents.pointerClickHandler);
         }
 
+        [UnityTest, Timeout(35000)]
+        public IEnumerator IdleDesktopLaunchKeepsTitleAndFreshOarProgressUntilExplicitStart()
+        {
+            // A remembered language must never bypass the title or restore a previous quest count.
+            Localization.SetLanguage(Language.Korean);
+            yield return Load(SceneNames.S0_Lakeshore);
+            var title = Object.FindAnyObjectByType<TitleMenu>();
+            var shore = Object.FindAnyObjectByType<ShoreSceneController>();
+            yield return new WaitForSecondsRealtime(18f); // Match player-run1's no-input observation.
+            Assert.That(title.IsShowing, Is.True);
+            Assert.That(title.MenuCanvas.GetComponent<CanvasGroup>().alpha, Is.GreaterThanOrEqualTo(0.99f));
+            Assert.That(shore.HasBegun, Is.False);
+            Assert.That(shore.State.OarsLoaded, Is.Zero);
+            Assert.That(shore.firstOar.HasBeenPickedUp, Is.False);
+            var origin = Object.FindAnyObjectByType<Unity.XR.CoreUtils.XROrigin>();
+            Assert.That(origin.transform.InverseTransformPoint(shore.head.position).y, Is.EqualTo(1.7f).Within(0.05f));
+            Assert.That(origin.CameraFloorOffsetObject.transform.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(shore.walkArea.TryGround(shore.head.position, out var sand), Is.True);
+            Assert.That(shore.head.position.y - sand.y, Is.EqualTo(1.7f).Within(0.05f),
+                "Standing eye height is measured above the sand, which need not be world y = 0");
+            title.Begin();
+            shore.Story.Dialogue.Skip();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.That(shore.Story.Quests.Model.Get("Q1").Progress, Is.Zero);
+            Assert.That(shore.sockets[0].TryPlace(shore.firstOar), Is.False, "Untouched shore oars cannot auto-load from overlapping colliders");
+            Assert.That(shore.State.OarsLoaded, Is.Zero);
+        }
+
         [UnityTest, Timeout(20000)]
         public IEnumerator HelpStartsHiddenAndOarPromptDisappearsWhenLookingAway()
         {

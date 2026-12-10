@@ -13,8 +13,8 @@ namespace EyesOnTheLight.Shore
         public bool Filled { get; private set; }
         private ShoreItem pending;
 
-        public bool Accepts(ShoreItem item) => !Filled && item != null && item.gameObject.activeInHierarchy && !item.Locked &&
-            item.kind == accepts && shore != null && shore.CanExplore;
+        public bool Accepts(ShoreItem item) => isActiveAndEnabled && socketActive && !Filled && item != null && item.gameObject.activeInHierarchy && !item.Locked &&
+            item.kind == accepts && (item.kind != ShoreItemKind.Oar || item.HasBeenPickedUp) && shore != null && shore.CanExplore;
 
         public override bool CanHover(IXRHoverInteractable interactable) =>
             interactable is ShoreItem item && Accepts(item) && base.CanHover(interactable);
@@ -38,6 +38,18 @@ namespace EyesOnTheLight.Shore
         public bool TryPlace(ShoreItem item)
         {
             if (!Accepts(item) || item.DesktopHeld || (item.isSelected && !IsSelecting(item))) return false;
+            return Commit(item);
+        }
+
+        // The explicit E action can commit while held; XR/cargo triggers still wait for release.
+        public bool TryPlaceDesktop(ShoreItem item)
+        {
+            if (!Accepts(item) || !item.DesktopHeld || item.isSelected) return false;
+            return Commit(item);
+        }
+
+        private bool Commit(ShoreItem item)
+        {
             if (!shore.LoadItem(item)) return false;
             Filled = true;
             item.LockAt(attachTransform != null ? attachTransform : transform);

@@ -98,7 +98,10 @@ namespace EyesOnTheLight.Story
             Quaternion target = Quaternion.LookRotation(forward.normalized, Vector3.up);
             float blend = 1f - Mathf.Exp(-5f * Mathf.Max(0f, dt));
             yaw = placed ? Quaternion.Slerp(yaw, target, blend) : target;
-            Quaternion rotation = yaw * Quaternion.Euler(-elevation, 0f, 0f);
+            // Mouse-look can pitch or turn instantly. A desktop HUD must follow the actual view,
+            // otherwise yaw-only placement and smoothing leave dialogue below/beside the viewport.
+            // Keep the comfortable, horizon-relative follow used by tracked VR unchanged.
+            Quaternion rotation = (DesktopMode.IsActive ? head.rotation : yaw) * Quaternion.Euler(-elevation, 0f, 0f);
             Canvas.transform.SetPositionAndRotation(head.position + rotation * Vector3.forward * distance, rotation);
             Canvas.worldCamera = head.GetComponent<Camera>();
             placed = true;

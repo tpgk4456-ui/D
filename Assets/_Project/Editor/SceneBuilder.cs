@@ -76,6 +76,7 @@ namespace EyesOnTheLight.EditorTools
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Leave Play mode before building scenes.");
+            XRProjectSetup.EnsureRuntimeShaders();
             XriSamples.RequireImported();
             var rigPrefab = XriSamples.FindPrefab("XR Origin (XR Rig)", "Starter Assets");
             var rayPrefab = XriSamples.FindPrefab("Ray Interactor", "Starter Assets");

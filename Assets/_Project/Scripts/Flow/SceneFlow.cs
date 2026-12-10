@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace EyesOnTheLight.Flow
 {
-    public sealed class SceneFlow : MonoBehaviour
+    public class SceneFlow : MonoBehaviour
     {
         public static SceneFlow Instance { get; private set; }
         [Min(0f)] public float fadeDuration = 0.6f;
@@ -48,7 +48,7 @@ namespace EyesOnTheLight.Flow
         {
             try
             {
-                AttachFade(Camera.main);
+                TryAttachFade(Camera.main);
                 AsyncOperation loading = SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
                 if (loading == null) throw new InvalidOperationException("Could not load " + scene);
                 loading.allowSceneActivation = false;
@@ -59,7 +59,7 @@ namespace EyesOnTheLight.Flow
                 loading.allowSceneActivation = true;
                 yield return loading;
                 while (Camera.main == null) yield return null;
-                AttachFade(Camera.main);
+                TryAttachFade(Camera.main);
                 yield return FadeTo(0f);
             }
             finally { state.Complete(); }
@@ -68,8 +68,25 @@ namespace EyesOnTheLight.Flow
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (scene.name == SceneNames.S1_Boat) RunStats.Reset();
-            AttachFade(Camera.main);
+            // Exceptions escaping a sceneLoaded subscriber also prevent later subscribers running.
+            // Keep each setup step independent, including when a renderer/driver fails in a player.
+            TryAttachFade(Camera.main);
+            SetupStep("desktop rig", () => DesktopMode.Attach(scene));
+            SetupStep("title", () =>
+            {
+                foreach (GameObject root in scene.GetRootGameObjects())
+                    foreach (TitleMenu title in root.GetComponentsInChildren<TitleMenu>(true))
+                        title.PrepareForSceneLoad();
+            });
         }
+
+        private static void SetupStep(string name, Action setup)
+        {
+            try { setup(); }
+            catch (Exception exception) { Debug.LogWarning("Scene setup continued after " + name + " failed: " + exception.Message); }
+        }
+
+        private void TryAttachFade(Camera camera) => SetupStep("fade", () => AttachFade(camera));
 
         private IEnumerator FadeTo(float target)
         {
@@ -85,22 +102,13 @@ namespace EyesOnTheLight.Flow
             SetAlpha(target);
         }
 
-        private void AttachFade(Camera camera)
+        protected virtual void AttachFade(Camera camera)
         {
             if (camera == null) return;
             if (fadeObject == null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-                if (shader == null) throw new InvalidOperationException("URP Unlit shader is required for the VR fade.");
-                fadeMaterial = new Material(shader) { name = "VR Fade", renderQueue = 5000 };
-                fadeMaterial.SetFloat("_Surface", 1f);
-                fadeMaterial.SetFloat("_Blend", 0f);
-                fadeMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-                fadeMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-                fadeMaterial.SetInt("_ZWrite", 0);
-                fadeMaterial.SetInt("_Cull", (int)CullMode.Off);
-                fadeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-                fadeMaterial.SetOverrideTag("RenderType", "Transparent");
+                if (fadeMaterial == null) fadeMaterial = RuntimeMaterials.Fade("VR Fade", 5000);
+                if (fadeMaterial == null) return; // Continue the transition without its optional fade.
                 fadeObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 fadeObject.name = "VR Camera Fade";
                 Collider collider = fadeObject.GetComponent<Collider>();

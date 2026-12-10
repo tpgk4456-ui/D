@@ -17,8 +17,11 @@ namespace EyesOnTheLight.EditorTools
 
         private static void Build(bool development)
         {
+            XRProjectSetup.ConfigureDesktopPlayer();
             string[] scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) throw new System.InvalidOperationException("No enabled scenes. Run BuildAll first.");
+            if (scenes[0] != SceneBuilder.ScenePaths[0])
+                throw new System.InvalidOperationException("The Windows player must start at S0's title. Run BuildAll first.");
             string output = Path.GetFullPath(Path.Combine(Application.dataPath,
                 development ? "../Builds/Windows_Dev/EyesOnTheLight.exe" : "../Builds/Windows/EyesOnTheLight.exe"));
             Directory.CreateDirectory(Path.GetDirectoryName(output));

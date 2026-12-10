@@ -6,6 +6,7 @@ using UnityEditor.XR.Management;
 using UnityEditor.XR.Management.Metadata;
 using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features;
@@ -20,6 +21,7 @@ namespace EyesOnTheLight.EditorTools
         [MenuItem("Eyes on the Light/1. Configure XR")]
         public static void Configure()
         {
+            EnsureRuntimeShaders();
             PlayerSettings.colorSpace = ColorSpace.Linear;
             ConfigureTarget(BuildTargetGroup.Standalone);
             bool androidInstalled = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android);
@@ -31,6 +33,48 @@ namespace EyesOnTheLight.EditorTools
             AndroidSetting("ARM64", () => PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64);
             AssetDatabase.SaveAssets();
             Debug.Log("XR_PROJECT_SETUP_COMPLETE: Linear color, OpenXR Standalone/Android configuration saved where supported.");
+        }
+
+        // Called by scene generation AND direct player builds; never depend on editor Shader.Find
+        // succeeding as evidence that a dynamically created material will survive player stripping.
+        public static void EnsureRuntimeShaders()
+        {
+            string[] names =
+            {
+                "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit",
+                "EyesOnTheLight/UnfoggedAdditive", "EyesOnTheLight/VertexColorSpray",
+                "EyesOnTheLight/VertexColorLowPoly"
+            };
+            var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            SerializedProperty included = settings.FindProperty("m_AlwaysIncludedShaders");
+            foreach (string name in names)
+            {
+                Shader shader = Shader.Find(name);
+                if (shader == null) throw new InvalidOperationException("Required build shader is missing: " + name);
+                bool exists = false;
+                for (int i = 0; i < included.arraySize; i++)
+                    exists |= included.GetArrayElementAtIndex(i).objectReferenceValue == shader;
+                if (exists) continue;
+                int index = included.arraySize++;
+                included.GetArrayElementAtIndex(index).objectReferenceValue = shader;
+            }
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
+        }
+
+        public static void ConfigureDesktopPlayer()
+        {
+            EnsureRuntimeShaders();
+            var perTarget = GeneralSettings();
+            if (!perTarget.HasSettingsForBuildTarget(BuildTargetGroup.Standalone))
+                perTarget.CreateDefaultSettingsForBuildTarget(BuildTargetGroup.Standalone);
+            var general = perTarget.SettingsForBuildTarget(BuildTargetGroup.Standalone);
+            // Keep automatic OpenXR startup: the same Windows build is used for PC VR via Quest Link.
+            // Without a headset, XR init fails gracefully and DesktopMode takes over.
+            general.InitManagerOnStart = true;
+            EditorUtility.SetDirty(general);
+            EditorUtility.SetDirty(perTarget);
+            AssetDatabase.SaveAssets();
         }
 
         private static XRGeneralSettingsPerBuildTarget GeneralSettings()

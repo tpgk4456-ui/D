@@ -2,7 +2,6 @@ using System.Collections;
 using EyesOnTheLight.Flow;
 using EyesOnTheLight.Story;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion;
 using UnityEngine.XR.Interaction.Toolkit.Locomotion.Teleportation;
 
@@ -195,7 +194,7 @@ namespace EyesOnTheLight.Shore
             // Defer removal of an XR selection until after its event is dispatched.
             yield return null;
             Vector3 start = net.transform.position;
-            Vector3 target = walkArea.Clamp(start + new Vector3(-1.7f, 0, -0.3f));
+            if (!net.TrySandPose(start + new Vector3(-1.7f, 0, -0.3f), 0.03f, out var target)) target = start;
             net.LockAt(net.transform.parent);
             float elapsed = 0;
             while (elapsed < 0.65f)
@@ -277,15 +276,55 @@ namespace EyesOnTheLight.Shore
 
         private ShoreSocket FindDesktopSocket(ShoreItem item)
         {
-            if (sockets == null) return null;
+            if (sockets == null || item == null || item.isSelected) return null;
+            bool lookingAtHull = LookingAtDesktopHull();
             foreach (var socket in sockets)
             {
-                if (socket == null || !socket.Accepts(item) || !Near(socket.transform, 3.5f)) continue;
+                if (socket == null || !socket.Accepts(item)) continue;
+                // Reach is measured to the hull, not the basket slot at the far end of it.
+                // Query only boat geometry, so the held prop cannot occlude the load target.
+                if (lookingAtHull) return socket;
+                if (!Near(socket.transform, 3.5f)) continue;
                 Vector3 direction = socket.transform.position - head.position;
                 if (Vector3.Angle(head.forward, direction) <= 25f) return socket;
             }
             return null;
         }
+
+        private bool LookingAtDesktopHull()
+        {
+            var hull = boat != null ? boat.GetComponent<ShoreBoat>() : null;
+            if (hull == null || head == null) return false;
+            bool found = false;
+            Bounds bounds = default;
+            foreach (var collider in hull.colliders)
+            {
+                if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy) continue;
+                if (!found) { bounds = collider.bounds; found = true; }
+                else bounds.Encapsulate(collider.bounds);
+            }
+            if (!found) return false;
+            Vector3 nearest = bounds.ClosestPoint(head.position) - head.position;
+            nearest.y = 0;
+            if (nearest.sqrMagnitude > 3f * 3f) return false;
+            // Ray-test the real hull colliders: an expanded AABB contains the player's head when
+            // standing beside the boat, which made every gaze direction count as "at the hull".
+            // Extra rays pitched slightly down accept a level gaze over the gunwale / open cargo area.
+            const float reach = 4.5f;
+            for (int i = 0; i < DesktopHullGazePitches.Length; i++)
+            {
+                Vector3 direction = Quaternion.AngleAxis(DesktopHullGazePitches[i], head.right) * head.forward;
+                var ray = new Ray(head.position, direction);
+                foreach (var collider in hull.colliders)
+                {
+                    if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy) continue;
+                    if (collider.Raycast(ray, out _, reach)) return true;
+                }
+            }
+            return false;
+        }
+
+        private static readonly float[] DesktopHullGazePitches = { 0f, 8f, 16f, 24f };
 
         public void ToggleDesktopGrab()
         {
@@ -295,9 +334,11 @@ namespace EyesOnTheLight.Shore
             {
                 var item = DesktopHeldItem;
                 var socket = FindDesktopSocket(item);
-                DesktopHeldItem = null;
-                item.DropDesktop();
-                if (socket != null) socket.TryPlace(item);
+                if (socket != null)
+                {
+                    if (socket.TryPlaceDesktop(item)) DesktopHeldItem = null;
+                }
+                else if (item.DropDesktop()) DesktopHeldItem = null;
                 return;
             }
             FindDesktopTarget(out var target, out var foundKnot);
@@ -398,28 +439,26 @@ namespace EyesOnTheLight.Shore
 
         private IEnumerator Depart()
         {
-            fadeMaterial = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { renderQueue = 2990 };
-            fadeMaterial.SetFloat("_Surface", 1);
-            fadeMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
-            fadeMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
-            fadeMaterial.SetInt("_ZWrite", 0);
-            fadeMaterial.SetInt("_Cull", (int)CullMode.Off);
-            fadeMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            fadeQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            fadeQuad.name = "S0 Sunset Departure Fade";
-            var collider = fadeQuad.GetComponent<Collider>();
-            collider.enabled = false;
-            Destroy(collider);
-            fadeQuad.transform.SetParent(head, false);
-            fadeQuad.transform.localPosition = Vector3.forward * (head.GetComponent<Camera>().nearClipPlane + 0.01f);
-            fadeQuad.transform.localScale = Vector3.one * 4f;
-            fadeQuad.GetComponent<Renderer>().sharedMaterial = fadeMaterial;
+            fadeMaterial = RuntimeMaterials.Fade("S0 Departure Fade", 2990);
+            if (fadeMaterial != null)
+            {
+                fadeQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                fadeQuad.name = "S0 Sunset Departure Fade";
+                var collider = fadeQuad.GetComponent<Collider>();
+                collider.enabled = false;
+                Destroy(collider);
+                fadeQuad.transform.SetParent(head, false);
+                fadeQuad.transform.localPosition = Vector3.forward * (head.GetComponent<Camera>().nearClipPlane + 0.01f);
+                fadeQuad.transform.localScale = Vector3.one * 4f;
+                fadeQuad.GetComponent<Renderer>().sharedMaterial = fadeMaterial;
+            }
             // Draw before the shared world-space dialogue, so S0_23 stays legible over the fade.
             float duration = Mathf.Max(6f, Story.Database.GetLine("S0_23").Text.Length / 30f + 2.5f);
             if (DebugSceneControls.FastTransitions) duration = 0.02f;
             for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
             {
-                fadeMaterial.SetColor("_BaseColor", new Color(0.86f, 0.53f, 0.32f, Mathf.Clamp01(t / 3f)));
+                if (fadeMaterial != null)
+                    fadeMaterial.SetColor("_BaseColor", new Color(0.86f, 0.53f, 0.32f, Mathf.Clamp01(t / 3f)));
                 yield return null;
             }
             Story.Dialogue.Skip();

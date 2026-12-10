@@ -25,12 +25,18 @@ namespace EyesOnTheLight.Flow
         public static bool IsActive { get; private set; }
         public static bool ForceDesktopForTests { get; set; }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetState()
+        {
+            IsActive = false;
+            ForceDesktopForTests = false;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
-            Attach(SceneManager.GetActiveScene());
         }
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Attach(scene);
@@ -45,8 +51,9 @@ namespace EyesOnTheLight.Flow
             return !deviceActive;
         }
 
-        private static void Attach(Scene scene)
+        public static void Attach(Scene scene)
         {
+            if (!scene.IsValid() || !scene.isLoaded) return;
             IsActive = (DebugSceneControls.Available && ForceDesktopForTests)
                 || ShouldUseDesktop(XRSettings.isDeviceActive, Environment.GetCommandLineArgs());
             if (!IsActive) return;
@@ -112,13 +119,43 @@ namespace EyesOnTheLight.Flow
 
             if (head != null)
             {
+                // XROrigin applies CameraYOffset when OpenXR cannot establish floor tracking.
+                // Desktop owns the eye height; leaving that offset adds another 1.7 m. Disable
+                // late XR initialization and clear the offset before placing either head or UI.
+                origin.enabled = false;
+                origin.StopAllCoroutines();
+                ClearTrackingOffset();
                 if (head.GetComponent<AudioListener>() == null) head.gameObject.AddComponent<AudioListener>();
-                yaw = head.localEulerAngles.y;
+                SetLookAngles(0f, 0f);
                 pose = new Vector2(0f, standHeight);
                 head.localPosition = new Vector3(0f, standHeight, 0f);
-                head.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                if (title != null) title.RefreshPresentation();
             }
             PlaceHands(0f);
+        }
+
+        private void Start()
+        {
+            // A simulator already in sceneLoaded's invocation list still gets that callback after
+            // Attach disables it. Its offset restoration writes a world position, so reclaim the
+            // local offset after all scene-loaded callbacks, before the first desktop frame.
+            ClearTrackingOffset();
+        }
+
+        private void ClearTrackingOffset()
+        {
+            if (origin.CameraFloorOffsetObject == null) return;
+            var offset = origin.CameraFloorOffsetObject.transform;
+            offset.localPosition = Vector3.zero;
+            offset.localRotation = Quaternion.identity;
+        }
+
+        /// <summary>Set camera look in degrees relative to the rig, using the mouse-look pitch limits.</summary>
+        public void SetLookAngles(float yawDegrees, float pitchDegrees)
+        {
+            yaw = yawDegrees;
+            pitch = Mathf.Clamp(pitchDegrees, -80f, 80f);
+            if (head != null) head.localRotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
         private Transform FindChild(string childName)
@@ -154,8 +191,7 @@ namespace EyesOnTheLight.Flow
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
                 Vector2 delta = mouse.delta.ReadValue() * mouseSensitivity;
-                yaw += delta.x;
-                pitch = Mathf.Clamp(pitch - delta.y, -80f, 80f);
+                SetLookAngles(yaw + delta.x, pitch - delta.y);
             }
             head.localRotation = Quaternion.Euler(pitch, yaw, 0f);
 

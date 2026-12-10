@@ -194,16 +194,16 @@ namespace EyesOnTheLight.Obstacles
                 collider.enabled = false;
                 ObstacleBase.DestroyOwned(collider);
             }
-            visual.GetComponent<Renderer>().sharedMaterial = Material(owner, color);
+            var renderer = visual.GetComponent<Renderer>();
+            renderer.sharedMaterial = Material(owner, color);
+            renderer.enabled = renderer.sharedMaterial != null;
             return visual;
         }
 
         private static Material Material(ObstacleBase owner, Color color, bool emissive = false)
         {
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
-            if (shader == null) throw new InvalidOperationException("No URP Lit or Standard shader is available.");
-            var material = new Material(shader) { color = color };
+            var material = EyesOnTheLight.Flow.RuntimeMaterials.Lit("Obstacle", color);
+            if (material == null) return null;
             owner.Own(material);
             if (emissive)
             {
@@ -223,6 +223,7 @@ namespace EyesOnTheLight.Obstacles
             line.widthMultiplier = 0.08f;
             line.positionCount = 64;
             line.sharedMaterial = Material(owner, new Color(1f, 0.85f, 0.15f), true);
+            line.enabled = line.sharedMaterial != null;
             for (int i = 0; i < line.positionCount; i++)
             {
                 float angle = i * Mathf.PI * 2f / line.positionCount;

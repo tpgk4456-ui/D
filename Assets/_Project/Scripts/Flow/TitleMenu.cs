@@ -24,6 +24,25 @@ namespace EyesOnTheLight.Flow
         private bool starting;
         private float settleTime;
 
+        public void PrepareForSceneLoad()
+        {
+            if (shore != null && shore.HasBegun) return;
+            if (MenuCanvas == null)
+                Configure(null, head != null ? head : Camera.main != null ? Camera.main.transform : null, subtitle, narration);
+            // Title visibility is scene state, never a saved preference or the previous run's UI state.
+            MenuCanvas.gameObject.SetActive(true);
+            starting = false;
+            settleTime = 0f;
+            if (group != null)
+            {
+                group.alpha = 0f;
+                group.interactable = group.blocksRaycasts = false;
+            }
+            WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, 2.1f);
+            RefreshPresentation();
+            if (DesktopMode.IsActive) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
+        }
+
         public void Configure(SceneFlow sceneFlow, Transform cameraHead, Subtitle subtitles = null,
             AudioSource narrationSource = null, Font font = null)
         {
@@ -87,7 +106,11 @@ namespace EyesOnTheLight.Flow
             UiFont.Apply(MenuCanvas);
             BindButtons();
             RefreshPresentation();
-            if (Application.isPlaying && group != null) group.alpha = 0f;
+            if (Application.isPlaying && group != null)
+            {
+                group.alpha = 0f;
+                group.interactable = group.blocksRaycasts = false;
+            }
         }
         private void OnDisable() => Localization.Changed -= RefreshPresentation;
         private void BindButtons()
@@ -131,9 +154,7 @@ namespace EyesOnTheLight.Flow
         }
         private void Start()
         {
-            if (MenuCanvas == null) Configure(null, Camera.main != null ? Camera.main.transform : null, subtitle, narration);
-            RefreshPresentation();
-            if (group != null) group.alpha = 0f;
+            PrepareForSceneLoad();
             if (subtitle != null) subtitle.Clear();
             if (narration != null && narration.clip != null) narration.Play();
         }
@@ -145,7 +166,12 @@ namespace EyesOnTheLight.Flow
                 settleTime += Time.unscaledDeltaTime;
                 WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, 2.1f);
             }
-            if (!starting && group != null) group.alpha = Mathf.MoveTowards(group.alpha, 1f, Time.unscaledDeltaTime / 0.65f);
+            if (!starting && group != null)
+            {
+                group.alpha = Mathf.MoveTowards(group.alpha, 1f, Time.unscaledDeltaTime / 0.65f);
+                // Ignore launch-time submit/click state until the menu is actually visible.
+                group.interactable = group.blocksRaycasts = group.alpha >= 0.99f;
+            }
             if (!allowKeyboardDebug || !DesktopMode.IsActive || Keyboard.current == null || starting) return;
             var keyboard = Keyboard.current;
             if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.digit1Key.wasPressedThisFrame) ChooseEnglish();
@@ -156,6 +182,7 @@ namespace EyesOnTheLight.Flow
         public void RequestBegin()
         {
             if (starting || !IsShowing) return;
+            if (Application.isPlaying && group != null && group.alpha < 0.99f) return;
             starting = true;
             if (!Application.isPlaying) { Begin(); return; }
             StartCoroutine(FadeAndBegin());

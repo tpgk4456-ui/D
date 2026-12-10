@@ -61,10 +61,9 @@ namespace EyesOnTheLight.Boat
                 ownedLight.name = "Approaching Light";
                 ownedLight.transform.SetParent(transform, false);
                 ownedLight.transform.localScale = new Vector3(1.5f, 3f, 1.5f);
-                Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-                if (shader != null)
+                ownedMaterial = RuntimeMaterials.Unlit("Approaching Light");
+                if (ownedMaterial != null)
                 {
-                    ownedMaterial = new Material(shader);
                     ownedMaterial.SetColor("_BaseColor", new Color(4f, 3.6f, 2f, 1f));
                     ownedLight.GetComponent<Renderer>().sharedMaterial = ownedMaterial;
                 }
