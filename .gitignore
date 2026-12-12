@@ -1,0 +1,31 @@
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.apk
+*.aab
+*.unitypackage
+/TestResults*.xml
+
+# Asset Store package — license forbids redistributing source; re-import locally
+/Assets/Idyllic Fantasy Nature/
+/Assets/Idyllic Fantasy Nature.meta
+
+# Orchestration scratch (logs, test results, snapshots, offline builds, backups); keep task briefs only
+/.orchestra/*
+!/.orchestra/task-*.md

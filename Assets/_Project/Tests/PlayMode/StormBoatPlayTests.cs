@@ -1,0 +1,241 @@
+using System.Collections;
+using EyesOnTheLight.Boat;
+using EyesOnTheLight.Flow;
+using EyesOnTheLight.Story;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace EyesOnTheLight.Tests
+{
+    public sealed class StormBoatPlayTests
+    {
+        private bool previousDesktop;
+        private float previousTimeScale;
+        private InputSettings.UpdateMode previousUpdateMode;
+        private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+        private Keyboard keyboard, previousKeyboard;
+        private CursorLockMode previousCursor;
+        private bool previousCursorVisible;
+
+        [SetUp]
+        public void SetUp()
+        {
+            previousDesktop = DesktopMode.ForceDesktopForTests;
+            previousTimeScale = Time.timeScale;
+            previousKeyboard = Keyboard.current;
+            previousCursor = Cursor.lockState;
+            previousCursorVisible = Cursor.visible;
+            var settings = InputSystem.settings;
+            previousUpdateMode = settings.updateMode;
+            previousBackground = settings.backgroundBehavior;
+            previousEditorInput = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            DesktopMode.ForceDesktopForTests = true;
+            Time.timeScale = 1f;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            try
+            {
+                if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+                if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
+            }
+            finally
+            {
+                var settings = InputSystem.settings;
+                settings.updateMode = previousUpdateMode;
+                settings.backgroundBehavior = previousBackground;
+                settings.editorInputBehaviorInPlayMode = previousEditorInput;
+                DesktopMode.ForceDesktopForTests = previousDesktop;
+                Time.timeScale = previousTimeScale;
+                Cursor.lockState = previousCursor;
+                Cursor.visible = previousCursorVisible;
+            }
+        }
+
+        private static IEnumerator LoadBoat()
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return SceneManager.LoadSceneAsync(SceneNames.S1_Boat);
+            yield return null;
+            yield return null;
+            StoryDirector.Instance.Dialogue.Skip();
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator RealHeldRRowsPausesAndReleaseCoastsAtAnyLookYaw()
+        {
+            yield return LoadBoat();
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            var rowing = Object.FindAnyObjectByType<SwingRowing>();
+            var rig = Object.FindAnyObjectByType<DesktopRig>();
+            Assert.That(rowing.progress, Is.SameAs(progress));
+            Assert.That(rig.isActiveAndEnabled, Is.True);
+            progress.enabled = false; rowing.enabled = false; // Manual deterministic time, real keyboard polling.
+            progress.GetComponent<BoatRocker>().enabled = false;
+            Vector3 position = progress.transform.position;
+            rig.SetLookAngles(90f, 0f);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            yield return null; yield return null;
+            rowing.Step(0.02f);
+            Assert.That(rowing.StrokePower, Is.EqualTo(0.85f));
+            for (int i = 0; i < 100; i++) { rowing.Step(0.02f); progress.Step(0.02f, rowing.StrokePower); }
+            Assert.That(progress.Speed, Is.GreaterThan(0f));
+            Assert.That(progress.Distance, Is.GreaterThan(0f));
+            var travel = progress.GetComponent<BoatTravel>(); travel.Apply();
+            Assert.That(Vector3.Distance(progress.transform.position, position + travel.StartForward * progress.Distance), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(progress.transform.position, position), Is.GreaterThan(1f));
+            float speed = progress.Speed, distance = progress.Distance, phase = rowing.StrokePhase;
+            var story = Object.FindAnyObjectByType<BoatStoryController>().Story;
+            story.PlaySequence(new[] { "S1_06" });
+            rowing.Step(10f); progress.Step(10f, 1f);
+            Assert.That(progress.Model.Paused, Is.True);
+            travel.Apply();
+            Assert.That(Vector3.Distance(progress.transform.position, position + travel.StartForward * distance), Is.LessThan(1e-4f));
+            Assert.That(rowing.StrokePower, Is.Zero);
+            Assert.That(rowing.StrokePhase, Is.EqualTo(phase));
+            Assert.That(progress.Speed, Is.EqualTo(speed));
+            Assert.That(progress.Distance, Is.EqualTo(distance));
+            story.Dialogue.Skip();
+            Assert.That(progress.Model.Paused, Is.False);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null; yield return null;
+            rowing.Step(0.02f); progress.Step(0.1f, rowing.StrokePower);
+            Assert.That(rowing.StrokePower, Is.Zero);
+            Assert.That(progress.Speed, Is.LessThan(speed));
+            Assert.That(progress.Distance, Is.GreaterThan(distance));
+            for (int i = 0; i < 1000; i++) progress.Step(0.02f);
+            Assert.That(progress.Speed, Is.Zero);
+            // A stationary player receives the once-only slow-speed bark after six active seconds.
+            Assert.That(story.Barks.State.HasSeen("S1_13"), Is.True);
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator HeldRAdvancesBoatAndFollowersInRealFrames()
+        {
+            yield return LoadBoat();
+            yield return null; // Place the newly shown T1 panel before measuring its head-relative offset.
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            var travel = progress.GetComponent<BoatTravel>();
+            var weather = Object.FindAnyObjectByType<WeatherController>();
+            var head = Camera.main.transform;
+            var subtitle = Object.FindAnyObjectByType<Subtitle>().GetComponentInChildren<Canvas>();
+            var hint = Object.FindAnyObjectByType<HintCard>().GetComponentInChildren<Canvas>();
+            Vector3 subtitleOffset = subtitle.transform.position - head.position;
+            Vector3 hintOffset = hint.transform.position - head.position;
+            Vector3 start = progress.transform.position;
+            Vector3 headLocal = progress.transform.InverseTransformPoint(head.position);
+            Vector3 rainLocal = weather.rain.transform.localPosition;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            yield return new WaitForSeconds(2.2f);
+            Assert.That(progress.Distance, Is.GreaterThan(1f));
+            // WaitForSeconds resumes after Update but before LateUpdate, where BoatTravel applies
+            // this frame's Distance, so the hull may trail by at most one frame of travel here.
+            float frameTravel = progress.Speed * Time.deltaTime;
+            Assert.That(Vector3.Distance(progress.transform.position, start + travel.StartForward * progress.Distance),
+                Is.LessThan(frameTravel + 1e-4f));
+            Assert.That(Vector3.Distance(progress.transform.InverseTransformPoint(head.position), headLocal), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(weather.rain.transform.position, progress.transform.TransformPoint(rainLocal)), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(subtitle.transform.position - head.position, subtitleOffset), Is.LessThan(0.001f));
+            Assert.That(Vector3.Distance(hint.transform.position - head.position, hintOffset), Is.LessThan(0.001f));
+            Assert.That(progress.GetComponent<BoatSpeedEffects>().bow.emission.rateOverTime.constant, Is.GreaterThan(0f));
+            var story = Object.FindAnyObjectByType<BoatStoryController>().Story;
+            story.PlaySequence(new[] { "S1_06" });
+            // Let LateUpdate apply the last pre-dialogue frame before sampling the held position.
+            yield return null;
+            Vector3 held = progress.transform.position;
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(Vector3.Distance(progress.transform.position, held), Is.LessThan(1e-4f));
+            Assert.That(progress.GetComponent<BoatSpeedEffects>().rush.volume, Is.Zero);
+            story.Dialogue.Skip();
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator IdleWarningWaitsSixUnpausedSecondsAfterOpening()
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return SceneManager.LoadSceneAsync(SceneNames.S1_Boat);
+            yield return null; yield return null;
+            var boat = Object.FindAnyObjectByType<BoatStoryController>();
+            boat.progress.enabled = false;
+            boat.storm.enabled = false;
+            boat.progress.rowing.enabled = false;
+            Assert.That(boat.Story.Dialogue.IsOpen, Is.True);
+            boat.progress.Step(100f);
+            Assert.That(boat.Story.Barks.State.HasSeen("S1_13"), Is.False);
+            boat.Story.Dialogue.Skip();
+            boat.progress.Step(3f);
+            boat.Story.PlaySequence(new[] { "S1_06" });
+            boat.progress.Step(100f);
+            Assert.That(boat.Story.Barks.State.HasSeen("S1_13"), Is.False);
+            boat.Story.Dialogue.Skip();
+            boat.progress.Step(2.99f);
+            Assert.That(boat.Story.Barks.State.HasSeen("S1_13"), Is.False);
+            boat.progress.Step(0.02f);
+            Assert.That(boat.Story.Barks.State.HasSeen("S1_13"), Is.True);
+            Assert.That(boat.Story.Barks.BarkOnce("S1_13"), Is.False, "The idle reminder is once-only");
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator DistantLightFadesAndStopsBeforeStoryAndRaySelectionUnlock()
+        {
+            yield return LoadBoat();
+            var storm = Object.FindAnyObjectByType<StormEvents>();
+            var story = Object.FindAnyObjectByType<BoatStoryController>();
+            var visual = storm.LightTarget.GetComponent<BoatLightReveal>();
+            storm.enabled = false;
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            for (int i = 0; i < 2500 && !progress.Model.HasReachedGoal; i++) progress.Step(0.02f, 1f);
+            Assert.That(progress.Model.HasReachedGoal, Is.True);
+            storm.Step(0.01f);
+            Assert.That(storm.LightRevealed, Is.True);
+            Assert.That(story.Story.Dialogue.IsOpen, Is.False, "Dialogue waits for the approach");
+            Assert.That(progress.Model.Paused, Is.False, "Only dialogue pauses the glide clock");
+            Assert.That(progress.Model.RowingStopped, Is.True);
+            Assert.That(progress.rowing.Paused, Is.True);
+            float revealDistance = progress.Distance, revealSpeed = progress.Speed;
+            Assert.That(revealSpeed, Is.GreaterThan(0f));
+            progress.Step(0.5f, 1f);
+            Assert.That(progress.Speed, Is.GreaterThan(0f).And.LessThan(revealSpeed));
+            progress.Step(1.52f, 1f);
+            progress.GetComponent<BoatTravel>().Apply();
+            Assert.That(progress.Speed, Is.Zero);
+            Assert.That(progress.Distance, Is.GreaterThan(revealDistance));
+            Assert.That(visual.Brightness, Is.Zero);
+            Assert.That(visual.FigureOpacity, Is.Zero);
+            Assert.That(storm.Reveal.Distance, Is.GreaterThanOrEqualTo(50f));
+            storm.Step(6.9f);
+            Assert.That(visual.Brightness, Is.LessThan(1f));
+            Assert.That(storm.Reveal.Distance, Is.EqualTo(120f));
+            Assert.That(story.Story.Dialogue.IsOpen, Is.False);
+            storm.Step(0.1f);
+            Assert.That(visual.Brightness, Is.EqualTo(1f).Within(0.00001f));
+            storm.Step(14.1f);
+            Assert.That(storm.Reveal.Distance, Is.InRange(25f, 30f));
+            Assert.That(visual.FigureOpacity, Is.EqualTo(1f));
+            Assert.That(story.Story.Dialogue.IsOpen, Is.True);
+            Assert.That(storm.CanChooseLight, Is.False);
+            story.Story.Dialogue.Skip();
+            Assert.That(storm.CanChooseLight, Is.True);
+            Physics.SyncTransforms();
+            var collider = storm.LightTarget.GetComponent<SphereCollider>();
+            var eye = Camera.main.transform.position;
+            Assert.That(collider.Raycast(new Ray(eye, (collider.transform.position - eye).normalized), out _, 100f), Is.True);
+            Assert.That(storm.ChooseLight(), Is.True);
+        }
+    }
+}

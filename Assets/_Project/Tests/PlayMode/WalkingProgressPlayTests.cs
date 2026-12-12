@@ -1,0 +1,199 @@
+using System.Collections;
+using System.Collections.Generic;
+using EyesOnTheLight.Flow;
+using EyesOnTheLight.Obstacles;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace EyesOnTheLight.Tests
+{
+    // Keep DesktopRig, gauge, locomotion, obstacles and rescue running. Only mouse-look is set
+    // through the same public angles API used by the other batchmode desktop input tests.
+    public sealed class WalkingProgressPlayTests
+    {
+        private Keyboard keyboard, previousKeyboard;
+        private Mouse mouse, previousMouse;
+        private bool previousDesktop, previousFastTransitions, previousCursorVisible;
+        private float previousTimeScale;
+        private CursorLockMode previousCursorLock;
+        private InputSettings.UpdateMode previousUpdateMode;
+        private InputSettings.BackgroundBehavior previousBackground;
+        private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
+        private WalkOnWaterDirector director;
+        private DesktopRig rig;
+        private readonly HashSet<ObstacleType> warned = new HashSet<ObstacleType>();
+        private readonly HashSet<ObstacleType> passed = new HashSet<ObstacleType>();
+        private bool arrivedAfterWall;
+
+        [SetUp]
+        public void SetUp()
+        {
+            previousKeyboard = Keyboard.current;
+            previousMouse = Mouse.current;
+            previousDesktop = DesktopMode.ForceDesktopForTests;
+            previousFastTransitions = DebugSceneControls.FastTransitions;
+            previousTimeScale = Time.timeScale;
+            previousCursorLock = Cursor.lockState;
+            previousCursorVisible = Cursor.visible;
+            var settings = InputSystem.settings;
+            previousUpdateMode = settings.updateMode;
+            previousBackground = settings.backgroundBehavior;
+            previousEditorInput = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsInDynamicUpdate;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            DesktopMode.ForceDesktopForTests = true;
+            DebugSceneControls.FastTransitions = true;
+            Time.timeScale = 4f;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            mouse = InputSystem.AddDevice<Mouse>();
+            warned.Clear();
+            passed.Clear();
+            arrivedAfterWall = false;
+            ObstacleEvents.OnWarning += Warning;
+            ObstacleEvents.OnPassed += Passed;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            ObstacleEvents.OnWarning -= Warning;
+            ObstacleEvents.OnPassed -= Passed;
+            if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+            if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+            if (previousKeyboard != null && previousKeyboard.added) previousKeyboard.MakeCurrent();
+            if (previousMouse != null && previousMouse.added) previousMouse.MakeCurrent();
+            var settings = InputSystem.settings;
+            settings.updateMode = previousUpdateMode;
+            settings.backgroundBehavior = previousBackground;
+            settings.editorInputBehaviorInPlayMode = previousEditorInput;
+            DesktopMode.ForceDesktopForTests = previousDesktop;
+            DebugSceneControls.FastTransitions = previousFastTransitions;
+            Time.timeScale = previousTimeScale;
+            Cursor.lockState = previousCursorLock;
+            Cursor.visible = previousCursorVisible;
+        }
+
+        private void Warning(ObstacleBase obstacle, ObstacleSide side)
+        {
+            if (director != null && obstacle.Context == director.player) warned.Add(obstacle.Type);
+        }
+        private void Passed(ObstacleBase obstacle)
+        {
+            if (director != null && obstacle.Context == director.player) passed.Add(obstacle.Type);
+        }
+        private void Keys(params Key[] keys) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
+
+        private IEnumerator LoadAndSkipImmediately()
+        {
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (SceneFlow.Instance != null && SceneFlow.Instance.IsTransitioning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(SceneFlow.Instance == null || !SceneFlow.Instance.IsTransitioning, Is.True);
+            yield return SceneManager.LoadSceneAsync(SceneNames.S2_WalkOnWater);
+            deadline = Time.realtimeSinceStartup + 12f;
+            do
+            {
+                director = Object.FindAnyObjectByType<WalkOnWaterDirector>();
+                if (director != null && director.story.Story != null && director.story.Story.Dialogue.IsOpen) break;
+                yield return null;
+            } while (Time.realtimeSinceStartup < deadline);
+            Assert.That(director != null && director.story.Story != null, Is.True);
+            Assert.That(director.spawner.IsPlaying, Is.False);
+            rig = director.player.originRoot.GetComponent<DesktopRig>();
+            Assert.That(rig != null && rig.isActiveAndEnabled, Is.True);
+            director.story.Story.Dialogue.Skip();
+            Assert.That(director.spawner.IsPlaying && !director.spawner.Paused && !director.Paused, Is.True);
+            Assert.That(director.spawner.UsesWalkProgress, Is.True);
+            director.OnArrived += () => arrivedAfterWall = passed.Contains(ObstacleType.WaveWall);
+        }
+
+        [UnityTest, Timeout(25000)]
+        public IEnumerator FastOpeningSkipStartsHazardsAndMidRunDialogueResumesTheSameSchedule()
+        {
+            yield return LoadAndSkipImmediately();
+            Keys(Key.Space);
+            rig.SetLookAngles(0f, 25f);
+            float deadline = Time.time + 4f;
+            while (warned.Count == 0 && Time.time < deadline) yield return null;
+            Assert.That(warned, Does.Contain(ObstacleType.FloatingDebris));
+            var first = director.spawner.ActiveObstacles[0];
+            director.story.Story.PlaySequence(new[] { "S2_01" });
+            float elapsed = director.spawner.SectionElapsed;
+            Vector3 position = director.player.originRoot.position;
+            float spring = director.player.gauge.Spring;
+            yield return new WaitForSeconds(0.3f);
+            Assert.That(director.spawner.SectionElapsed, Is.EqualTo(elapsed));
+            Assert.That(director.player.originRoot.position, Is.EqualTo(position));
+            Assert.That(director.player.gauge.Spring, Is.EqualTo(spring));
+            Assert.That(director.spawner.ActiveObstacles[0], Is.SameAs(first));
+            director.story.Story.Dialogue.Skip();
+            Assert.That(director.spawner.IsPlaying && !director.spawner.Paused, Is.True);
+            yield return null;
+            Assert.That(director.spawner.SectionElapsed, Is.GreaterThan(elapsed));
+            Assert.That(director.spawner.ActiveObstacles[0], Is.SameAs(first));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest, Timeout(90000)]
+        public IEnumerator ContinuousMaximumSpaceWalkingEncountersAllFiveBeforeArrival()
+        {
+            yield return LoadAndSkipImmediately();
+            float started = Time.time;
+            float deadline = started + 240f;
+            bool winding = false;
+            while (director != null && !director.HasArrived && Time.time < deadline)
+            {
+                var player = director.player;
+                if (player.gauge.Spring < 0.35f || player.sinkController.IsSinking) winding = true;
+                if (player.gauge.Spring >= 0.99f && !player.sinkController.IsSinking) winding = false;
+                Vector3 forward = player.Forward;
+                Vector3 walkDirection = forward;
+                Key lean = Key.Q;
+                bool duck = false;
+                foreach (ObstacleBase obstacle in director.spawner.ActiveObstacles)
+                {
+                    if (obstacle == null || obstacle.IsComplete) continue;
+                    if (obstacle is WaveWall) duck = true;
+                    if (obstacle is SideWave wave) lean = wave.side == ObstacleSide.Left ? Key.E : Key.Q;
+                    if (obstacle is FloatingDebris debris)
+                    {
+                        Vector3 delta = debris.transform.position - player.head.position;
+                        float ahead = Vector3.Dot(delta, debris.pathForward);
+                        Vector3 right = Vector3.Cross(Vector3.up, debris.pathForward).normalized;
+                        // Walk around the solid object with the same Space locomotion as a player.
+                        if (ahead > -1.2f && ahead < 4.5f && Mathf.Abs(Vector3.Dot(delta, right)) < 1.8f)
+                            walkDirection = debris.transform.position + right * 2.4f
+                                + debris.pathForward * 0.5f - player.head.position;
+                    }
+                }
+                walkDirection.y = 0f;
+                float yaw = Mathf.Atan2((winding ? forward : walkDirection).x,
+                    (winding ? forward : walkDirection).z) * Mathf.Rad2Deg;
+                if (winding)
+                {
+                    Vector3 toLight = player.lightTarget.position - player.head.position;
+                    float pitch = -Mathf.Atan2(toLight.y, Vector3.ProjectOnPlane(toLight, Vector3.up).magnitude) * Mathf.Rad2Deg;
+                    rig.SetLookAngles(yaw, pitch);
+                }
+                else rig.SetLookAngles(yaw, 25f);
+                Keys(duck ? new[] { Key.Space, lean, Key.LeftCtrl } : new[] { Key.Space, lean });
+                if (!passed.Contains(ObstacleType.WaveWall))
+                {
+                    Assert.That(director.HasArrived, Is.False);
+                    Assert.That(director.spawner.CurrentSectionIndex, Is.LessThan(4));
+                }
+                yield return null;
+            }
+            Keys();
+            Assert.That(arrivedAfterWall, Is.True, "Arrival waits for the WaveWall's completed passage");
+            Assert.That(warned, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+            Assert.That(passed, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+            LogAssert.NoUnexpectedReceived();
+        }
+    }
+}

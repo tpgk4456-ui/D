@@ -1,0 +1,160 @@
+{
+  "speakers": {
+    "peter": {
+      "name": "Peter",
+      "color": "#5E9E98"
+    },
+    "andrew": {
+      "name": "Andrew",
+      "color": "#E05A4B"
+    },
+    "james": {
+      "name": "James",
+      "color": "#3E5A8C"
+    },
+    "john": {
+      "name": "John",
+      "color": "#C9A13B"
+    },
+    "matthew": {
+      "name": "Matthew",
+      "color": "#7E8B3E"
+    },
+    "jesus": {
+      "name": "Jesus",
+      "color": "#FFF1D6"
+    },
+    "narration": {
+      "name": "",
+      "color": "#999999"
+    },
+    "both": {
+      "name": "Andrew · James",
+      "color": "#E05A4B"
+    }
+  },
+  "lines": [
+    {
+      "id": "S1_01",
+      "speaker": "narration",
+      "text": "But the boat was now in the middle of the sea, distressed by the waves, for the wind was contrary. (Matthew 14:24)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_02",
+      "speaker": "james",
+      "text": "The wind's turned again! We're being pushed back!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_03",
+      "speaker": "andrew",
+      "text": "Brother, grab an oar! It takes all three of us to hold her.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_04",
+      "speaker": "peter",
+      "text": "Got it! These hands have cast nets all my life. A little wind won't stop us!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_05",
+      "speaker": "james",
+      "text": "Why did the Lord send us on ahead alone… He said he was going up the mountain to pray.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_06",
+      "speaker": "andrew",
+      "text": "Just row for now. By daybreak we'll reach the other shore.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_10",
+      "speaker": "andrew",
+      "text": "Good — keep that rhythm!",
+      "mode": "bark"
+    },
+    {
+      "id": "S1_11",
+      "speaker": "peter",
+      "text": "Stroke! Stroke!",
+      "mode": "bark"
+    },
+    {
+      "id": "S1_12",
+      "speaker": "james",
+      "text": "A little more! The wind is easing!",
+      "mode": "bark"
+    },
+    {
+      "id": "S1_13",
+      "speaker": "james",
+      "text": "We're losing speed — keep rowing!",
+      "mode": "bark"
+    },
+    {
+      "id": "S1_30",
+      "speaker": "andrew",
+      "text": "…Look, there's something on the water.",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_31",
+      "speaker": "james",
+      "text": "A light… it's walking on the water!",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_32",
+      "speaker": "both",
+      "text": "It's a ghost! (Matthew 14:26)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_33",
+      "speaker": "jesus",
+      "text": "Cheer up! It is I! Don't be afraid. (Matthew 14:27)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_34",
+      "speaker": "peter",
+      "text": "That voice… Lord?",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_35",
+      "speaker": "peter",
+      "text": "Lord, if it is you, command me to come to you on the waters. (Matthew 14:28)",
+      "mode": "dialogue"
+    },
+    {
+      "id": "S1_36",
+      "speaker": "andrew",
+      "text": "Brother, you're not… you're really going?!",
+      "mode": "bark"
+    },
+    {
+      "id": "S1_37",
+      "speaker": "jesus",
+      "text": "Come! (Matthew 14:29)",
+      "mode": "dialogue"
+    }
+  ],
+  "hints": [
+    {
+      "id": "T1",
+      "text": "Swing both controllers forward and back to row.",
+      "desktop": "Hold R to row.",
+      "icon": "body"
+    },
+    {
+      "id": "T3",
+      "text": "Point at the approaching light and pull the trigger.",
+      "desktop": "L or click the light",
+      "icon": "trigger"
+    }
+  ]
+}

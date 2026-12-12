@@ -1,0 +1,19 @@
+{
+    "name": "EyesOnTheLight.Editor",
+    "rootNamespace": "EyesOnTheLight.EditorTools",
+    "references": [
+        "EyesOnTheLight.Runtime",
+        "Unity.Collections",
+        "UnityEngine.UI",
+        "Unity.InputSystem",
+        "Unity.XR.CoreUtils",
+        "Unity.XR.Interaction.Toolkit",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.OpenXR",
+        "Unity.XR.OpenXR.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": ["Editor"]
+}

@@ -1,0 +1,170 @@
+[
+  {
+    "name": "storm_ambience_loop",
+    "seconds": 20,
+    "peak_dbfs": -3.0004,
+    "rms": 0.12777,
+    "seam": 0.0,
+    "sha256": "e94865931d6f79bac930d314b5134f183ff95c5640d155b1263b793773ab4c59"
+  },
+  {
+    "name": "calm_shore_loop",
+    "seconds": 20,
+    "peak_dbfs": -3.0004,
+    "rms": 0.10236,
+    "seam": 0.0,
+    "sha256": "7499fd8b1a027bad3e2713735dad2767ea88acf9366bfba3aff8f0812332c773"
+  },
+  {
+    "name": "wind_gust",
+    "seconds": 1.8,
+    "peak_dbfs": -3.0004,
+    "rms": 0.09877,
+    "seam": 0.0,
+    "sha256": "974a7076007d27b4b11a913fb7d2c08e6a48581f6382589cdcc0c75616ba410b"
+  },
+  {
+    "name": "wave_roar",
+    "seconds": 2.2,
+    "peak_dbfs": -3.0004,
+    "rms": 0.11453,
+    "seam": 0.0,
+    "sha256": "2ec20ce19da9c0ee7fe379a864b5a541707dd69d152808cc947ff1fa11040ebc"
+  },
+  {
+    "name": "wave_wall_rumble",
+    "seconds": 3,
+    "peak_dbfs": -3.0004,
+    "rms": 0.13496,
+    "seam": 0.0,
+    "sha256": "13b656f03cf9a8e4d0521f147faeb1c638ec15fbb5ea8d7ad41170a83ab5a667"
+  },
+  {
+    "name": "lightning_charge",
+    "seconds": 1.5,
+    "peak_dbfs": -3.0004,
+    "rms": 0.10425,
+    "seam": 0.0,
+    "sha256": "facf0858d9ed3b0d7502bb636def0b11fef73f629f94624bac940922263c438f"
+  },
+  {
+    "name": "thunder_crack",
+    "seconds": 2.5,
+    "peak_dbfs": -3.0004,
+    "rms": 0.06586,
+    "seam": 0.0,
+    "sha256": "04b4ef40fcf5e92f0ce73ff13c52a4e3403a4318a9a9ec8d038e808689f6176b"
+  },
+  {
+    "name": "boom_creak",
+    "seconds": 1.2,
+    "peak_dbfs": -3.0004,
+    "rms": 0.20699,
+    "seam": 0.0,
+    "sha256": "e631a19db77a6124ab195a31e7d76a18027eeed7833708569d4e4d3bd8f02393"
+  },
+  {
+    "name": "barrel_roll",
+    "seconds": 1.5,
+    "peak_dbfs": -3.0004,
+    "rms": 0.16702,
+    "seam": 0.0,
+    "sha256": "aa86ffa8b43063bf74d1ae14fb16b3339c8cf187370c773b74d0269c8735064c"
+  },
+  {
+    "name": "splash_small",
+    "seconds": 0.65,
+    "peak_dbfs": -3.0004,
+    "rms": 0.13598,
+    "seam": 0.0,
+    "sha256": "0a91319ffb9c8059013fda9bd82e4a119aab9fe94b9fb18940c98ab4319118d8"
+  },
+  {
+    "name": "splash_big",
+    "seconds": 1.4,
+    "peak_dbfs": -3.0004,
+    "rms": 0.13879,
+    "seam": 0.0,
+    "sha256": "f7e1dd6edc00eafeb0853b62df2a432a1b28e39512076bad975fee8cbf732fe0"
+  },
+  {
+    "name": "hit_thud",
+    "seconds": 0.35,
+    "peak_dbfs": -3.0004,
+    "rms": 0.07784,
+    "seam": 0.0,
+    "sha256": "a870452226341dc505be10161694173b9eed44e8b7f65997e5376b752766ab7c"
+  },
+  {
+    "name": "deflect_whack",
+    "seconds": 0.3,
+    "peak_dbfs": -3.0004,
+    "rms": 0.07019,
+    "seam": 0.0,
+    "sha256": "aa491c755d992a31f8e5f03d888c2c7deb8a112ea700566379158cc9d44242f0"
+  },
+  {
+    "name": "water_scoop",
+    "seconds": 0.65,
+    "peak_dbfs": -3.0004,
+    "rms": 0.10232,
+    "seam": 0.0,
+    "sha256": "e58936cb6cc5b1803faf7f4fd56b2e58f1162577c62998d8130768321fbfb59e"
+  },
+  {
+    "name": "water_toss",
+    "seconds": 0.8,
+    "peak_dbfs": -3.0004,
+    "rms": 0.12939,
+    "seam": 0.0,
+    "sha256": "d6ed4460cdb2c6552708eef0e216339aaa6b811b7449ae1d382f17346e753f6b"
+  },
+  {
+    "name": "knot_pull",
+    "seconds": 0.55,
+    "peak_dbfs": -3.0004,
+    "rms": 0.22681,
+    "seam": 0.0,
+    "sha256": "e2bdda48f1c069ae2219ee8f53254cc4d19cfe6306da403ce9086863a48d6bd7"
+  },
+  {
+    "name": "oar_stroke",
+    "seconds": 0.75,
+    "peak_dbfs": -3.0004,
+    "rms": 0.13072,
+    "seam": 0.0,
+    "sha256": "3bb7f542fbcae11b06fa75c0bacd8e18380350dba6f389b36f50b9e68457775e"
+  },
+  {
+    "name": "ui_advance",
+    "seconds": 0.045,
+    "peak_dbfs": -3.0004,
+    "rms": 0.09401,
+    "seam": 0.0,
+    "sha256": "38fbcba1c101354400c630ede45d0a06b6b25a604e0b153402b595824f60a8ba"
+  },
+  {
+    "name": "hint_chime",
+    "seconds": 1.1,
+    "peak_dbfs": -3.0004,
+    "rms": 0.17561,
+    "seam": 0.0,
+    "sha256": "cb9e64774375d165021dc6fea4336907c58143278b666953bbb9332d20c3bcd3"
+  },
+  {
+    "name": "quest_done",
+    "seconds": 1.6,
+    "peak_dbfs": -3.0004,
+    "rms": 0.16601,
+    "seam": 0.0,
+    "sha256": "1d2479914753dc423056e2fd422139f087995b46d58aab3e147ad27c9be95ea4"
+  },
+  {
+    "name": "rescue_swell",
+    "seconds": 2.5,
+    "peak_dbfs": -3.0004,
+    "rms": 0.18753,
+    "seam": 0.0,
+    "sha256": "f75f3deff6001259bc7d85e9d83ffd23e08f1e580bd689cf104de0e4f0a3b21b"
+  }
+]
