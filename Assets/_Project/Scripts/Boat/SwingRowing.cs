@@ -12,12 +12,15 @@ namespace EyesOnTheLight.Boat
         public BoatProgress progress;
         public Transform trackingSpace, leftHand, rightHand;
         public AudioSource strokeAudio;
-        public float StrokePower { get; private set; }
-        public float StrokePhase { get; private set; }
-        public const float StrokeSoundInterval = 0.7f;
-        private readonly SwingRowingModel model = new SwingRowingModel();
-        private float previousLeft, previousRight, audioCooldown;
-        private bool sampledLeft, sampledRight;
+        public RhythmRowingModel Rhythm { get; } = new RhythmRowingModel();
+        public float StrokePower => Paused ? 0f : Rhythm.StrokePower;
+        public float StrokePhase => Rhythm.BeatPhase;
+        public float HitKick { get; private set; }
+        public const float StrokeRefractorySeconds = 0.35f;
+        private readonly SwingRowingModel swing = new SwingRowingModel();
+        private float previousLeft, previousRight, strokeCooldown;
+        private bool sampledLeft, sampledRight, swingAboveThreshold;
+        private int keyboardFrame = -1;
 
         public bool Paused => progress == null || progress.Model.Paused || progress.Model.RowingStopped || progress.Model.HasReachedGoal;
         private void Update() => Step(Time.deltaTime);
@@ -25,11 +28,15 @@ namespace EyesOnTheLight.Boat
         {
             if (dt <= 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
             if (Paused) { ResetInput(); return; }
-            audioCooldown = Mathf.Max(0f, audioCooldown - dt);
+            Rhythm.Tick(dt);
+            HitKick = Mathf.MoveTowards(HitKick, 0f, dt * 5f);
+            strokeCooldown = Mathf.Max(0f, strokeCooldown - dt);
+            bool stroke;
             if (DesktopMode.IsActive)
             {
                 ResetSamples();
-                StrokePower = Keyboard.current != null && Keyboard.current.rKey.isPressed ? SwingRowingModel.DesktopPower : 0f;
+                stroke = Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame && keyboardFrame != Time.frameCount;
+                if (stroke) keyboardFrame = Time.frameCount;
             }
             else
             {
@@ -37,16 +44,31 @@ namespace EyesOnTheLight.Boat
                 bool rightTracked = IsTracked(XRNode.RightHand, rightHand);
                 float left = Velocity(leftHand, dt, leftTracked, ref previousLeft, ref sampledLeft);
                 float right = Velocity(rightHand, dt, rightTracked, ref previousRight, ref sampledRight);
-                StrokePower = model.Tick(dt, left, right, leftTracked, rightTracked);
+                bool above = swing.Tick(dt, left, right, leftTracked, rightTracked) > 0.5f;
+                stroke = above && !swingAboveThreshold && strokeCooldown <= 0f;
+                swingAboveThreshold = above;
             }
-            StrokePhase = Mathf.Repeat(StrokePhase + dt * StrokePower * 0.8f * Mathf.PI * 2f, Mathf.PI * 2f);
-            if (StrokePower > 0.3f && audioCooldown <= 0f)
+            if (!stroke) return;
+            strokeCooldown = StrokeRefractorySeconds;
+            RowingJudgment result = Rhythm.Stroke();
+            bool perfect = result.Grade == RowingGrade.Perfect;
+            HitKick = Mathf.Max(HitKick, result.IsHit ? 1f : 0.2f);
+            if (strokeAudio != null && strokeAudio.clip != null && Application.isPlaying)
+                strokeAudio.PlayOneShot(strokeAudio.clip, perfect ? 1f : result.IsHit ? 0.65f : 0.26f);
+            if (result.IsHit && !DesktopMode.IsActive)
             {
-                if (strokeAudio != null && Application.isPlaying) strokeAudio.Play();
-                audioCooldown = StrokeSoundInterval;
+                Pulse(XRNode.LeftHand, perfect ? 0.45f : 0.25f);
+                Pulse(XRNode.RightHand, perfect ? 0.45f : 0.25f);
             }
         }
 
+        private static void Pulse(XRNode node, float strength)
+        {
+            var device = InputDevices.GetDeviceAtXRNode(node);
+            if (device.isValid && device.TryGetHapticCapabilities(out var capabilities)
+                && capabilities.supportsImpulse && capabilities.numChannels > 0)
+                device.SendHapticImpulse(0u, strength, 0.06f);
+        }
         private static bool IsTracked(XRNode node, Transform hand)
         {
             if (hand == null || !hand.gameObject.activeInHierarchy) return false;
@@ -63,8 +85,13 @@ namespace EyesOnTheLight.Boat
             previous = current; sampled = true;
             return velocity;
         }
-        private void ResetSamples() { model.Reset(); sampledLeft = sampledRight = false; }
-        private void ResetInput() { StrokePower = 0f; ResetSamples(); }
+        private void ResetSamples() { swing.Reset(); sampledLeft = sampledRight = swingAboveThreshold = false; }
+        private void ResetInput()
+        {
+            Rhythm.ClearDrive(); HitKick = strokeCooldown = 0f;
+            keyboardFrame = Time.frameCount;
+            ResetSamples();
+        }
         private void OnDisable() => ResetInput();
     }
 }

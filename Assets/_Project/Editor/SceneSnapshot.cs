@@ -269,6 +269,7 @@ namespace EyesOnTheLight.EditorTools
         public static void VerifyStoryLayout(Camera camera, string snapshot)
         {
             var roots = camera.gameObject.scene.GetRootGameObjects();
+            var faith = roots.SelectMany(root => root.GetComponentsInChildren<FaithGaugeHud>()).FirstOrDefault();
             var target = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
                 .FirstOrDefault(t => t.name == "Jesus Light Target");
             Vector3 point = target != null ? camera.WorldToViewportPoint(target.position) : Vector3.zero;
@@ -285,6 +286,12 @@ namespace EyesOnTheLight.EditorTools
                     throw new InvalidOperationException("Story panel covers the light target: " + snapshot + "/" + canvas.name);
                 if (canvas.name == "Wrist Quests" || canvas.name == "Desktop Quests") continue;
                 float maxWidth = canvas.name == "Hint Card" ? 640f : canvas.name == "Bark" ? 700f : 760f;
+                if (canvas.name == "Hint Card" && faith != null)
+                {
+                    maxWidth = Width * 0.83f; // S2 can reflow above the faith HUD without shrinking text.
+                    if (faith.IsVisible && rect.Overlaps(StoryViewportRect(camera, faith.Panel)))
+                        throw new InvalidOperationException("S2 hint overlaps the faith gauge: " + snapshot);
+                }
                 float maxHeight = canvas.name == "Bark" ? 90f : 200f;
                 if (rect.width * Width > maxWidth || rect.height * Height > maxHeight)
                     throw new InvalidOperationException("Story panel exceeds compact bounds: " + snapshot + "/" + canvas.name);
@@ -295,7 +302,7 @@ namespace EyesOnTheLight.EditorTools
                     throw new InvalidOperationException("Dialogue must have a 24 px viewport margin: " + snapshot);
                 float bottom = ViewportElevation(camera, rect.yMin);
                 float top = ViewportElevation(camera, rect.yMax);
-                if (canvas.name == "Hint Card" && bottom < 13.9f)
+                if (canvas.name == "Hint Card" && faith == null && bottom < 13.9f)
                     throw new InvalidOperationException("Hint bottom is below +14 degrees: " + snapshot);
                 if (canvas.name == "Bark" && top > -17.9f)
                     throw new InvalidOperationException("Bark top is above -18 degrees: " + snapshot);
@@ -358,11 +365,16 @@ namespace EyesOnTheLight.EditorTools
             RenderTexture previousTarget = camera.targetTexture;
             float previousAspect = camera.aspect;
             StormLightning lightning = null;
+            var faith = camera.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<FaithGaugeHud>())
+                .Select(hud => (hud, mode: hud.HudCanvas.renderMode, eye: hud.HudCanvas.worldCamera,
+                    distance: hud.HudCanvas.planeDistance)).ToArray();
             try
             {
                 camera.targetTexture = rt;
                 camera.aspect = Width / (float)Height;
                 lightning = PrepareForCapture(camera);
+                foreach (var state in faith) state.hud.PrepareForCapture(camera);
                 camera.Render(); // warm up post-processing history
                 camera.Render();
                 RenderTexture.active = rt;
@@ -378,6 +390,13 @@ namespace EyesOnTheLight.EditorTools
             }
             finally
             {
+                foreach (var state in faith)
+                {
+                    state.hud.SetPresentationMode(state.mode != RenderMode.WorldSpace, true);
+                    state.hud.HudCanvas.renderMode = state.mode;
+                    state.hud.HudCanvas.worldCamera = state.eye;
+                    state.hud.HudCanvas.planeDistance = state.distance;
+                }
                 camera.targetTexture = previousTarget;
                 camera.aspect = previousAspect;
                 RenderTexture.active = previous;
@@ -478,14 +497,9 @@ namespace EyesOnTheLight.EditorTools
                 if (obstacle.visualCue != null) obstacle.visualCue.SetActive(type == ObstacleType.Lightning);
                 if (obstacle.activeVisual != null) obstacle.activeVisual.SetActive(true);
             }
-            var rt = new RenderTexture(1280, 720, 24);
-            cam.targetTexture = rt; cam.Render(); cam.Render(); RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir, "S2_obstacles.png"), tex.EncodeToPNG());
-            cam.targetTexture = null; RenderTexture.active = null;
-            Object.DestroyImmediate(tex);
-            rt.Release();
+            Texture2D tex = null;
+            try { tex = Capture(cam); File.WriteAllBytes(Path.Combine(dir, "S2_obstacles.png"), tex.EncodeToPNG()); }
+            finally { if (tex != null) Object.DestroyImmediate(tex); }
         }
 
         static void CloseUp(string dir)
@@ -497,13 +511,13 @@ namespace EyesOnTheLight.EditorTools
             var cam = go.AddComponent<Camera>();
             go.transform.position = target.transform.position + new Vector3(0, 0, -6);
             go.transform.LookAt(target.transform);
-            var rt = new RenderTexture(1280, 720, 24);
-            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir, "S2_closeup.png"), tex.EncodeToPNG());
-            cam.targetTexture = null; RenderTexture.active = null;
-            Object.DestroyImmediate(go);
+            Texture2D tex = null;
+            try { tex = Capture(cam); File.WriteAllBytes(Path.Combine(dir, "S2_closeup.png"), tex.EncodeToPNG()); }
+            finally
+            {
+                if (tex != null) Object.DestroyImmediate(tex);
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

@@ -70,8 +70,8 @@ namespace EyesOnTheLight.EditorTools
             cargoCollider.size = new Vector3(2.6f, 1.4f, 7.4f);
             cargo.AddComponent<ShoreCargoTrigger>().basketSocket = basketSocket;
 
-            StandingDisciple("Disciple_Standing_B", new Vector3(-1.3f, 0, 5.4f), sand, rig.head, palette);
-            StandingDisciple("Disciple_Standing_D", new Vector3(0.2f, 0, 5.4f), sand, rig.head, palette);
+            StandingDisciple("Disciple_Standing_B", new Vector3(-1.3f, 0, 5.4f), sand, scene.bow, palette);
+            StandingDisciple("Disciple_Standing_D", new Vector3(0.2f, 0, 5.4f), sand, scene.bow, palette);
             scene.firstOar = ShoreProp(scene, "Oar_Prop", "Oar 1 - Tree", new Vector3(-1.0f, 0, 0.95f),
                 new Vector3(68, 25, 0), ShoreItemKind.Oar, sand, palette);
             scene.firstOar.oarId = 0;
@@ -125,14 +125,15 @@ namespace EyesOnTheLight.EditorTools
             return scene;
         }
 
-        private static void StandingDisciple(string name, Vector3 position, GameObject sand, Transform head, Palette palette)
+        private static void StandingDisciple(string name, Vector3 position, GameObject sand, Transform boatBow, Palette palette)
         {
             var disciple = Model(name, null, position, Vector3.zero, 1, palette);
-            Vector3 away = position - head.position;
+            // Models face local -Z. Watch the boat's bow on the lake, away from the player start.
+            Vector3 away = position - boatBow.position;
             away.y = 0;
             disciple.transform.rotation = Quaternion.LookRotation(away, Vector3.up);
             GroundModel(disciple, sand);
-            disciple.AddComponent<ShoreDisciple>().head = head;
+            disciple.AddComponent<ShoreDisciple>();
         }
 
         private static void CreateShoreBilgeLiner(Transform boat, Palette palette)

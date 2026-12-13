@@ -115,6 +115,7 @@ namespace EyesOnTheLight.EditorTools
                 else CreateEnding(rig, subtitles, weather, palette);
 
                 if (index == 1) CreateIdyllicLake(rig, GameObject.Find("Boat Root").transform);
+                CreateStormSea(index, rig);
 
                 var prompts = new GameObject("Interaction Prompts").AddComponent<InteractionPrompt>();
                 prompts.Configure(rig.head);
@@ -411,6 +412,7 @@ namespace EyesOnTheLight.EditorTools
             rowing.strokeAudio = GameAudio.Source(rowing.gameObject, GameAudio.Clip("oar_stroke"), true, GameAudio.ImpactVolume);
             ConfigureBoatFollowers(boat, rig, weather, subtitles);
             CreateBoatSpeedEffects(boat, progress);
+            CreateRhythmRingHud(boat, rig, rowing);
             CreateStormDecoration(boat, weather, palette);
             for (int i = 0; i < 2; i++)
             {
@@ -439,7 +441,6 @@ namespace EyesOnTheLight.EditorTools
             story.progress = progress;
             story.storm = storm;
             story.head = rig.head;
-            ConfigureBoatHullMask(boat, palette);
         }
 
         private static void CreateStormDecoration(Transform boat, WeatherController weather, Palette palette)
@@ -507,7 +508,7 @@ namespace EyesOnTheLight.EditorTools
             rig.arm.walkScale = 0.8f; // About two minutes including winding and required encounter windows.
             // Open the bright, wide end toward the player, tapering toward Jesus. The former
             // player-facing tip disappeared between wave crests at 110 m; extend that end too.
-            // Keep it flat and slightly above the water; waves naturally break up the reflection.
+            // Keep the soft streak's level projection; its material draws over displaced crests.
             var streak = Primitive("Cream Water Reflection", PrimitiveType.Quad, target,
                 new Vector3(0f, -1.64f, -19f * beaconScale),
                 new Vector3(3f * beaconScale, 38f * beaconScale, 1f), palette.reflection, false);
@@ -540,6 +541,7 @@ namespace EyesOnTheLight.EditorTools
             var story = directorObject.AddComponent<WalkingStoryController>();
             story.director = director;
             director.story = story;
+            CreateFaithGaugeHud(rig, director);
             var effect = new GameObject("Hand of Light - OnRescued Effect").AddComponent<RescueHandEffect>();
             effect.head = rig.head;
             effect.handVisual = CreateHand(effect.transform, palette.glow);
@@ -908,6 +910,10 @@ namespace EyesOnTheLight.EditorTools
             material.SetFloat("_DstBlend", (float)BlendMode.One);
             material.SetFloat("_Cull", (float)CullMode.Off);
             material.SetFloat("_ZWrite", 0f);
+            // The S2 reflection is a soft light overlay on the sea. Its old flat projection
+            // lies under Gerstner crests; draw it after opaque water without depth rejection.
+            // All other glow (including the halo/column behind WaveWall) keeps normal occlusion.
+            material.SetFloat("_ZTest", (float)(reflection ? CompareFunction.Always : CompareFunction.LessEqual));
             material.shaderKeywords = Array.Empty<string>();
             material.renderQueue = (int)RenderQueue.Transparent;
             return material;

@@ -85,13 +85,13 @@ namespace EyesOnTheLight.Tests
             Assert.That(skybox.shader, Is.SameAs(packageSky.shader));
             Assert.That(skybox.GetTexture("_Tex"), Is.Not.Null);
             Assert.That(skybox.GetTexture("_Tex"), Is.SameAs(packageSky.GetTexture("_Tex")));
-            // Water is a Blender model with the shared vertex-colour material.
+            // Imported water remains the stable collision/sampling surface in every scene.
             var water = All<MeshRenderer>().Where(r => r.transform.root.name.StartsWith("Water (")).ToArray();
             Assert.That(water, Is.Not.Empty);
-            // S1 clips the lake inside the rolling hull with a masked variant of the same vertex-colour look.
-            string waterShader = index == 1 ? "EyesOnTheLight/BoatMaskedWater" : "EyesOnTheLight/VertexColorLowPoly";
+            string waterShader = "EyesOnTheLight/VertexColorLowPoly";
             Assert.That(water.All(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == waterShader
                 && AssetDatabase.Contains(r.sharedMaterial)), Is.True);
+            Assert.That(water.All(r => r.enabled == (index == 0 || index == 3)), Is.True);
             Assert.That(All<EditorOnlySimulator>(), Has.Length.EqualTo(1));
             Assert.That(All<SceneFlow>().Length, Is.EqualTo(index == 0 ? 1 : 0));
         }
@@ -227,7 +227,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void ShoreHasTwoGroundedStandingDisciplesBesideBoatInStartView()
+        public void ShoreHasTwoGroundedStandingDisciplesFacingBoatAwayFromPlayerInStartView()
         {
             RequireModels("Disciple_Standing_B", "Disciple_Standing_D");
             Open(0);
@@ -246,7 +246,11 @@ namespace EyesOnTheLight.Tests
                 Assert.That(screen.y, Is.InRange(0f, 1f));
                 Vector3 towardPlayer = camera.transform.position - disciple.position;
                 towardPlayer.y = 0f;
-                Assert.That(Vector3.Dot(-disciple.forward, towardPlayer.normalized), Is.GreaterThan(0.95f));
+                Vector3 face = Vector3.ProjectOnPlane(-disciple.forward, Vector3.up).normalized;
+                Assert.That(Vector3.Dot(face, towardPlayer.normalized), Is.LessThan(0f), disciple.name);
+                Vector3 towardBow = Vector3.ProjectOnPlane(One<ShoreSceneController>().bow.position - disciple.position, Vector3.up);
+                Assert.That(Vector3.Dot(face, towardBow.normalized), Is.GreaterThan(0.99f), disciple.name);
+                Assert.That(disciple.GetComponent<ShoreDisciple>(), Is.Not.Null);
             }
             var shore = All<Transform>().Single(t => t.name == "Lakeshore");
             var shared = AssetDatabase.LoadAssetAtPath<Material>(SceneBuilder.GeneratedFolder + "/LowPoly Vertex Color.mat");
@@ -638,6 +642,12 @@ namespace EyesOnTheLight.Tests
             Assert.That(renderer.receiveShadows, Is.False);
             var material = renderer.sharedMaterial;
             Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/UnfoggedAdditive"));
+            Assert.That(material.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.Always),
+                "Only the reflection overlays storm crests; other beacon glow retains depth testing");
+            Assert.That(target.Find("Cream Light Column").GetComponent<Renderer>()
+                .sharedMaterial.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.LessEqual));
+            Assert.That(target.Find("Soft Cream Halo").GetComponent<Renderer>()
+                .sharedMaterial.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.LessEqual));
             Assert.That(material.GetFloat("_ZWrite"), Is.Zero);
             Assert.That(material.GetFloat("_SrcBlend"), Is.EqualTo((float)BlendMode.SrcAlpha));
             Assert.That(material.GetFloat("_DstBlend"), Is.EqualTo((float)BlendMode.One));
@@ -974,7 +984,7 @@ namespace EyesOnTheLight.Tests
             var mask = One<HullWaterMask>();
             Assert.That(mask.water, Is.Not.Empty);
             foreach (var renderer in mask.water)
-                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("EyesOnTheLight/BoatMaskedWater"));
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("EyesOnTheLight/StormSea"));
             foreach (float roll in new[] { -14f, 0f, 14f })
                 foreach (float pitch in new[] { -2f, 2f })
                 {

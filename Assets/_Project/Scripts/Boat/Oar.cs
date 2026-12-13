@@ -19,9 +19,9 @@ namespace EyesOnTheLight.Boat
         public void ApplyStroke()
         {
             if (!configured || rowing == null || rowing.Paused) return;
-            float phase = rowing.StrokePhase, power = rowing.StrokePower;
-            float sweep = Mathf.Sin(phase) * 25f * power;
-            float dip = (1f - Mathf.Cos(phase)) * 9f * power;
+            float pull = Mathf.Cos(rowing.StrokePhase);
+            float sweep = pull * 25f + rowing.HitKick * 4f;
+            float dip = (1f + pull) * 9f + rowing.HitKick * 2f;
             transform.localRotation = rest * Quaternion.Euler(dip, side * sweep, 0f);
         }
         private void Restore() { if (configured) transform.localRotation = rest; }

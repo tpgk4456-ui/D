@@ -63,7 +63,7 @@ namespace EyesOnTheLight.Tests
 
 
         [Test]
-        public void RowerUsesSharedStrokePowerAndFreezesWithTheMission()
+        public void RowerUsesBeatAtFullAmplitudeWithoutInputAndFreezesWithTheMission()
         {
             Transform left = Create("Left arm").transform, right = Create("Right arm").transform;
             left.localRotation = Quaternion.Euler(0f, 0f, 15f);
@@ -72,19 +72,46 @@ namespace EyesOnTheLight.Tests
             var progress = Create("Progress").AddComponent<BoatProgress>();
             var rowing = Create("Swing rowing").AddComponent<SwingRowing>();
             rowing.progress = progress;
-            // Use a known phase/power without requiring XR hardware in EditMode.
-            typeof(SwingRowing).GetProperty(nameof(SwingRowing.StrokePhase)).SetValue(rowing, Mathf.PI * 0.5f);
-            typeof(SwingRowing).GetProperty(nameof(SwingRowing.StrokePower)).SetValue(rowing, 0.7f);
+            rowing.Rhythm.Tick(RhythmRowingModel.LeadSeconds);
+            Assert.That(rowing.StrokePower, Is.Zero);
             var rower = Create("Disciple").AddComponent<DiscipleRower>();
             rower.Configure(left, right, rowing, 30f);
             rower.ApplyStroke();
-            Assert.That(Quaternion.Angle(left.localRotation, leftRest * Quaternion.Euler(21f, 0f, 0f)), Is.LessThan(0.01f));
-            Assert.That(Quaternion.Angle(right.localRotation, rightRest * Quaternion.Euler(21f, 0f, 0f)), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(left.localRotation, leftRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(right.localRotation, rightRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
             Quaternion pose = left.localRotation;
             progress.Model.Paused = true;
-            typeof(SwingRowing).GetProperty(nameof(SwingRowing.StrokePhase)).SetValue(rowing, 0f);
+            rowing.Step(10f);
+            Assert.That(rowing.Rhythm.Elapsed, Is.EqualTo(RhythmRowingModel.LeadSeconds));
             rower.ApplyStroke();
             Assert.That(left.localRotation, Is.EqualTo(pose));
+        }
+
+        [TestCase(50)]
+        [TestCase(60)]
+        public void ExplicitRhythmPowerReachesGoalEvenWhenAttachedRowingHasNoInput(int hz)
+        {
+            var progress = Create("Progress").AddComponent<BoatProgress>();
+            progress.rowing = progress.gameObject.AddComponent<SwingRowing>();
+            progress.rowing.progress = progress;
+            var rhythm = new RhythmRowingModel();
+            float dt = 1f / hz;
+            int nextBeat = 0;
+            for (int i = 0; i < 60 * hz && !progress.Model.HasReachedGoal; i++)
+            {
+                rhythm.Tick(dt);
+                if (rhythm.Elapsed + 1e-6 >= rhythm.BeatTime(nextBeat))
+                {
+                    Assert.That(rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Perfect));
+                    nextBeat++;
+                }
+                progress.Step(dt, rhythm.StrokePower);
+            }
+            Assert.That(progress.rowing.StrokePower, Is.Zero, "Explicit power must not read the idle input component");
+            Assert.That(progress.Model.HasReachedGoal, Is.True);
+            Assert.That(rhythm.Elapsed, Is.InRange(35d, 42d));
+            Assert.That(rhythm.PerfectCount, Is.GreaterThan(30));
+            Assert.That(rhythm.OffBeatCount, Is.Zero);
         }
 
         [Test]

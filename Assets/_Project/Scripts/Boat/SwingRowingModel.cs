@@ -10,7 +10,6 @@ namespace EyesOnTheLight.Boat
         public const float DeadZone = 0.2f;
         public const float FullPowerSpeed = 1.4f;
         public const float SingleHandPower = 0.7f;
-        public const float DesktopPower = 0.85f;
         private readonly SpeedWindow left = new SpeedWindow(), right = new SpeedWindow();
 
         public float Tick(float dt, float leftVelocity, float rightVelocity, bool leftTracked = true, bool rightTracked = true)

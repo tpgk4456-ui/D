@@ -22,7 +22,7 @@ namespace EyesOnTheLight.Boat
         public void ApplyStroke()
         {
             if (!configured || rowing == null || rowing.Paused) return;
-            float angle = Mathf.Sin(rowing.StrokePhase) * amplitude * rowing.StrokePower;
+            float angle = Mathf.Cos(rowing.StrokePhase) * amplitude;
             if (leftArm != null) leftArm.localRotation = leftRest * Quaternion.Euler(angle, 0f, 0f);
             if (rightArm != null) rightArm.localRotation = rightRest * Quaternion.Euler(angle, 0f, 0f);
         }

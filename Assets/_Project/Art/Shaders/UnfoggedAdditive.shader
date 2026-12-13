@@ -10,6 +10,7 @@ Shader "EyesOnTheLight/UnfoggedAdditive"
         [HideInInspector] _DstBlend ("Destination Blend", Float) = 1
         [HideInInspector] _Cull ("Cull", Float) = 0
         [HideInInspector] _ZWrite ("Depth Write", Float) = 0
+        [HideInInspector] _ZTest ("Depth Test", Float) = 4
     }
     SubShader
     {
@@ -21,7 +22,7 @@ Shader "EyesOnTheLight/UnfoggedAdditive"
             Blend [_SrcBlend] [_DstBlend]
             Cull [_Cull]
             ZWrite [_ZWrite]
-            ZTest LEqual
+            ZTest [_ZTest]
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag

@@ -645,12 +645,7 @@ namespace EyesOnTheLight.EditorTools
                 // Include any overshoot/glide as well as the nominal route endpoint.
                 bool revealClear = IdyllicRevealClear(bounds, end)
                     && IdyllicRevealClear(bounds, end + Vector3.forward * BoatSpeedModel.MaximumCoastDistance);
-                if (!travelClear || !inLake || !revealClear) return false;
-                if (group.StartsWith("passing", StringComparison.Ordinal))
-                    return (bounds.min.x >= boat.position.x + 8f && bounds.max.x <= boat.position.x + 35f
-                        || bounds.max.x <= boat.position.x - 8f && bounds.min.x >= boat.position.x - 35f)
-                        && bounds.min.z >= boat.position.z && bounds.max.z < end.z;
-                return true;
+                return travelClear && inLake && revealClear;
             };
             var random = layout.random;
             // A broken ring centred on the route midpoint, with a wide opening for the
@@ -674,40 +669,14 @@ namespace EyesOnTheLight.EditorTools
                 ScatterIdyllic(layout, new[] { "Fir_01", "Fir_03", "BroadleafTree_03_Green" },
                     3, Ledge, 1.6f, 2.4f, "shoreline trees", ledges, footprint: 0.5f);
             }
-            // Nineteen paired stations at 8.5 m intervals cover the whole 160 m route.
-            // Fixed station Z prevents random scatter from leaving long featureless stretches.
-            for (int station = 0; station < 19; station++)
-                foreach (int side in new[] { -1, 1 })
-                {
-                    float z = boat.position.z + 2f + station * 8.5f;
-                    bool reed = station % 3 == 0;
-                    PlacePassing(reed ? new[] { "Reeds_01", "Cattail_03" }
-                        : new[] { "LilyPads_01", "LilyPads_03", "Waterlily_02" },
-                        reed ? "passing reed patches" : "passing lily patches", side, z,
-                        reed ? 0.55f : 0.6f, reed ? 0.8f : 1f, reed ? -0.03f : 0.025f);
-                    if (station % 5 == 2)
-                        PlacePassing(new[] { "Rock_Small_01", "Stones_01" }, "passing rocks", side,
-                            z + 2f, 0.45f, 0.7f, -0.08f);
-                }
+            // Keep the sea open; only the distant cliff/tree ring dresses the horizon.
             RequireCount("shoreline cliffs", 33); RequireCount("shoreline trees", 99);
-            RequireCount("passing lily patches", 24); RequireCount("passing reed patches", 14); RequireCount("passing rocks", 8);
             layout.Finish(rig.head);
 
             void RequireCount(string group, int expected)
             {
                 layout.counts.TryGetValue(group, out int actual);
                 if (actual != expected) throw new InvalidOperationException("S1 " + group + ": expected " + expected + ", got " + actual);
-            }
-            void PlacePassing(string[] prefabs, string group, int side, float z, float minScale, float maxScale, float offset)
-            {
-                for (int attempt = 0; attempt < 48; attempt++)
-                {
-                    Vector3 point = new Vector3(boat.position.x + side * IdyllicRange(random, 12f, 30f), 0f, z);
-                    string prefab = prefabs[random.Next(prefabs.Length)];
-                    if (PlaceIdyllic(layout, prefab, point, IdyllicRange(random, 0f, 360f),
-                        IdyllicRange(random, minScale, maxScale), lake, group, groundOffset: offset) != null) return;
-                }
-                throw new InvalidOperationException("S1 passing station could not be grounded/cleared: " + group + " z=" + z);
             }
         }
 
@@ -804,24 +773,14 @@ namespace EyesOnTheLight.EditorTools
                 GameObject.Find("Boat_Storm").transform.position);
             layout.boundsClear = (bounds, group) =>
             {
-                if (!IdyllicWalkingClear(bounds) || !IdyllicSegmentClear(bounds, rig.head.position, target.position)) return false;
-                if (group == "shoreline cliffs" || group == "shoreline trees")
-                    return IdyllicNearestXZ(bounds, layout.playerStart) >= 160f
-                        && IdyllicFarthestXZ(bounds, layout.playerStart) <= 400f;
-                return (bounds.min.x >= 14f || bounds.max.x <= -14f) && bounds.min.z >= -15f && bounds.max.z <= 120f;
+                return IdyllicWalkingClear(bounds) && IdyllicSegmentClear(bounds, rig.head.position, target.position)
+                    && IdyllicNearestXZ(bounds, layout.playerStart) >= 160f
+                    && IdyllicFarthestXZ(bounds, layout.playerStart) <= 400f;
             };
             var lake = new List<MeshCollider>();
             layout.Sample(GameObject.Find("Water (" + WaterModels[2] + ")"), lake);
             CreateIdyllicRing(layout, lake, false);
-            var random = layout.random;
-            // The full sight box also covers the near-plant Z range: plants therefore
-            // stay beyond +/-60, satisfying both the box and the +/-14 dodge keepout.
-            Vector3 Side() => new Vector3((random.Next(2) == 0 ? -1 : 1) * IdyllicRange(random, 70f, 84f),
-                0, IdyllicRange(random, -10f, 115f));
-            ScatterIdyllic(layout, new[] { "LilyPads_01", "LilyPads_03", "Waterlily_02" },
-                24, Side, 0.6f, 1f, "route lily patches", lake, groundOffset: 0.025f);
-            ScatterIdyllic(layout, new[] { "Reeds_01", "Cattail_03" },
-                12, Side, 0.55f, 0.8f, "route reed patches", lake, groundOffset: -0.03f);
+            // The walking route and surrounding sea stay open below the horizon ring.
             layout.Finish(rig.head);
         }
 

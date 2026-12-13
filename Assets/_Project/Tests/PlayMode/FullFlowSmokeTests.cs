@@ -90,9 +90,24 @@ namespace EyesOnTheLight.Tests
             Assert.That(boat.storm.Elapsed, Is.EqualTo(stormTime), "Opening pauses the 120 s clock");
             Assert.That(RunStats.Current.Time, Is.EqualTo(runTime));
             SkipAndAssertClosed();
-            for (int i = 0; i < 2500 && !boat.progress.Model.HasReachedGoal; i++)
-                boat.progress.Step(0.02f, SwingRowingModel.DesktopPower);
-            Assert.That(boat.progress.Model.HasReachedGoal, Is.True);
+            var rhythm = new RhythmRowingModel();
+            int nextBeat = 0;
+            for (int i = 0; i < 3000 && !boat.progress.Model.HasReachedGoal; i++)
+            {
+                rhythm.Tick(0.02f);
+                // Tick can publish a beat a float epsilon before its nominal time. Keep an
+                // independent input schedule so advancing NextBeatTime cannot skip the tap.
+                if (rhythm.Elapsed + 1e-6 >= rhythm.BeatTime(nextBeat))
+                {
+                    Assert.That(rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Perfect));
+                    nextBeat++;
+                }
+                boat.progress.Step(0.02f, rhythm.StrokePower);
+            }
+            Assert.That(boat.progress.Model.HasReachedGoal, Is.True,
+                $"distance={boat.progress.Distance}, paused={boat.progress.Model.Paused}, stopped={boat.progress.Model.RowingStopped}, hits={rhythm.PerfectCount}, off-beat={rhythm.OffBeatCount}");
+            Assert.That(rhythm.Elapsed, Is.InRange(35d, 42d));
+            Assert.That(rhythm.OffBeatCount, Is.Zero);
             var travel = boat.progress.GetComponent<BoatTravel>(); travel.Apply();
             Assert.That(Vector3.Distance(travel.transform.position,
                 travel.StartPosition + travel.StartForward * boat.progress.Distance), Is.LessThan(1e-4f));

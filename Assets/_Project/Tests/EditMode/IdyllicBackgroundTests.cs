@@ -56,7 +56,8 @@ namespace EyesOnTheLight.Tests
             var root = Open(index);
             var instances = Instances(root);
             Assert.That(instances.Length, Is.InRange(41, 350));
-            if (index <= 1) Assert.That(instances.Length, Is.EqualTo(index == 0 ? 251 : 178), "S0 unchanged; S1 route scenery budget");
+            if (index <= 2) Assert.That(instances.Length, Is.EqualTo(new[] { 251, 132, 156 }[index]),
+                "S0 unchanged; S1/S2 keep only their horizon scenery");
             Assert.That(root.GetComponentsInChildren<Collider>(true), Is.Empty);
             Assert.That(root.GetComponentsInChildren<Rigidbody>(true), Is.Empty);
             foreach (var instance in instances)
@@ -378,7 +379,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void LakeSceneryClearsTravelAndFinalRevealAndPassesBothSidesEveryStation()
+        public void LakeHorizonSceneryClearsTravelAndFinalReveal()
         {
             var root = Open(1);
             Vector3 boat = GameObject.Find("Boat Root").transform.position;
@@ -386,12 +387,10 @@ namespace EyesOnTheLight.Tests
             var lakeRenderers = GameObject.Find("Water (Water_Storm_Boat)").GetComponentsInChildren<Renderer>();
             var lake = lakeRenderers[0].bounds;
             foreach (var renderer in lakeRenderers.Skip(1)) lake.Encapsulate(renderer.bounds);
-            int cliffs = 0, trees = 0, lilies = 0, reeds = 0, rocks = 0;
-            var stations = new System.Collections.Generic.List<Vector3>();
+            int cliffs = 0, trees = 0;
             foreach (var instance in Instances(root))
             {
-                string source = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(instance.gameObject));
-                Assert.That(source, Does.Not.Contain("FloatingLeafs_"), "Particle bounds can grow into the reveal");
+                string source = PrefabName(instance);
                 var renderers = instance.GetComponentsInChildren<Renderer>(true);
                 var bounds = renderers[0].bounds;
                 foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
@@ -405,29 +404,15 @@ namespace EyesOnTheLight.Tests
                 Assert.That(bounds.max.x, Is.LessThanOrEqualTo(lake.max.x));
                 Assert.That(bounds.min.z, Is.GreaterThanOrEqualTo(lake.min.z));
                 Assert.That(bounds.max.z, Is.LessThanOrEqualTo(lake.max.z));
-                if (source.Contains("Cliff_")) cliffs++;
-                else if (source.Contains("Fir_") || source.Contains("Tree_")) trees++;
+                if (source.StartsWith("Cliff_", StringComparison.Ordinal)) cliffs++;
                 else
                 {
-                    Assert.That(bounds.min.z, Is.GreaterThanOrEqualTo(boat.z));
-                    Assert.That(bounds.max.z, Is.LessThan(end.z));
-                    Assert.That(bounds.min.x >= boat.x + 8f && bounds.max.x <= boat.x + 35f
-                        || bounds.max.x <= boat.x - 8f && bounds.min.x >= boat.x - 35f, Is.True, instance.name);
-                    if (source.Contains("LilyPads_") || source.Contains("Waterlily_")) { lilies++; stations.Add(instance.position); }
-                    else if (source.Contains("Reeds_") || source.Contains("Cattail_")) { reeds++; stations.Add(instance.position); }
-                    else { Assert.That(source.Contains("Rock_Small_") || source.Contains("Stones_"), Is.True, source); rocks++; }
+                    Assert.That(source.StartsWith("Fir_", StringComparison.Ordinal)
+                        || source.StartsWith("BroadleafTree_", StringComparison.Ordinal), Is.True, source);
+                    trees++;
                 }
             }
             Assert.That(cliffs, Is.EqualTo(33)); Assert.That(trees, Is.EqualTo(99));
-            Assert.That(lilies, Is.EqualTo(24)); Assert.That(reeds, Is.EqualTo(14)); Assert.That(rocks, Is.EqualTo(8));
-            foreach (int side in new[] { -1, 1 })
-            {
-                var passing = stations.Where(p => (p.x - boat.x) * side > 0f).OrderBy(p => p.z).ToArray();
-                Assert.That(passing.Length, Is.EqualTo(19));
-                Assert.That(passing[0].z - boat.z, Is.LessThan(6f));
-                Assert.That(end.z - passing.Last().z, Is.LessThan(6f));
-                for (int i = 1; i < passing.Length; i++) Assert.That(passing[i].z - passing[i - 1].z, Is.InRange(6f, 12f));
-            }
         }
 
         [Test]
@@ -519,39 +504,46 @@ namespace EyesOnTheLight.Tests
             || name.StartsWith("Waterlily_", StringComparison.Ordinal) || name.StartsWith("Reeds_", StringComparison.Ordinal)
             || name.StartsWith("Cattail_", StringComparison.Ordinal);
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public void OpenSeaContainsNoWaterPlantsGrassFlowersOrSmallRocksAnywhereInScene(int index)
+        {
+            Open(index);
+            var forbidden = new[] { "LilyPads_", "Waterlily_", "Reeds_", "Cattail_", "FloatingLeafs",
+                "Rock_Small", "Stones_", "Grass", "Plant", "Flower" };
+            var instances = All<Transform>().Where(t => PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)).ToArray();
+            Assert.That(instances.Length, Is.GreaterThan(100), "Inspect the populated, generated scene");
+            foreach (var instance in instances)
+            {
+                string source = PrefabName(instance);
+                Assert.That(forbidden.Any(prefix => source.StartsWith(prefix, StringComparison.Ordinal)),
+                    Is.False, instance.name + " uses forbidden open-sea prefab " + source);
+            }
+        }
+
         [Test]
-        public void WalkingShorelineAndWaterPlantsClearTheEntireRouteAndBeacon()
+        public void WalkingHorizonSceneryClearsTheEntireRouteAndBeacon()
         {
             var instances = Instances(Open(2));
-            int cliffs = 0, trees = 0, lilies = 0, reeds = 0;
+            var head = All<XROrigin>().Single().Camera.transform.position;
+            var beacon = GameObject.Find("Jesus Light Target").transform.position;
+            int cliffs = 0, trees = 0;
             foreach (var instance in instances)
             {
                 string name = PrefabName(instance);
                 var bounds = RendererBounds(instance);
-                Assert.That(name, Does.Not.Contain("FloatingLeafs"));
                 bool intersects = bounds.max.x >= -60f && bounds.min.x <= 60f
                     && bounds.max.z >= -20f && bounds.min.z <= 260f;
                 Assert.That(intersects, Is.False, name + " enters the full walking/beacon corridor");
-                if (WaterPlant(name))
-                {
-                    Assert.That(Mathf.Abs(instance.position.x), Is.GreaterThanOrEqualTo(14f), name);
-                    Assert.That(bounds.min.x >= 14f || bounds.max.x <= -14f, Is.True, name + " enters dodge area");
-                    Assert.That(bounds.min.z, Is.GreaterThanOrEqualTo(-15f));
-                    Assert.That(bounds.max.z, Is.LessThanOrEqualTo(120f));
-                    if (name.StartsWith("Reeds_", StringComparison.Ordinal) || name.StartsWith("Cattail_", StringComparison.Ordinal)) reeds++;
-                    else lilies++;
-                }
-                else
-                {
-                    Assert.That(DistanceXZ(instance.position, Vector3.zero), Is.InRange(160f, 400f), name);
-                    if (name.StartsWith("Cliff_", StringComparison.Ordinal)) cliffs++;
-                    else { Assert.That(name.StartsWith("Fir_", StringComparison.Ordinal) || name.StartsWith("BroadleafTree_", StringComparison.Ordinal), Is.True, name); trees++; }
-                }
+                Vector3 sight = beacon - head;
+                Assert.That(bounds.Contains(head) || bounds.IntersectRay(new Ray(head, sight.normalized), out float distance)
+                    && distance <= sight.magnitude, Is.False, name + " blocks the beacon sightline");
+                Assert.That(DistanceXZ(instance.position, Vector3.zero), Is.InRange(160f, 400f), name);
+                if (name.StartsWith("Cliff_", StringComparison.Ordinal)) cliffs++;
+                else { Assert.That(name.StartsWith("Fir_", StringComparison.Ordinal) || name.StartsWith("BroadleafTree_", StringComparison.Ordinal), Is.True, name); trees++; }
             }
             Assert.That(cliffs, Is.GreaterThan(20));
             Assert.That(trees, Is.GreaterThan(40));
-            Assert.That(lilies, Is.EqualTo(24));
-            Assert.That(reeds, Is.EqualTo(12));
         }
 
         [Test]

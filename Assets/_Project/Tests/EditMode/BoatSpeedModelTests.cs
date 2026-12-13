@@ -87,9 +87,9 @@ namespace EyesOnTheLight.Tests
             Assert.That(model.Distance, Is.GreaterThan(distance));
         }
 
-        [TestCase(1f, 35f, 45f)]
-        [TestCase(0.85f, 42f, 50f)]
-        public void SustainedRowingMeetsTheTimeToGoalTarget(float power, float minimum, float maximum)
+        [TestCase(1f, 29f, 31f)]
+        [TestCase(0.85f, 34f, 36f)]
+        public void ConstantDriveMeetsTheTunedSpeedRange(float power, float minimum, float maximum)
         {
             var model = new BoatSpeedModel();
             double elapsed = 0;
@@ -106,7 +106,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(model.Distance, Is.Zero);
             model.Tick(1f, float.NaN); model.Tick(1f, float.PositiveInfinity); model.Tick(1f, -1f);
             Assert.That(model.Speed, Is.Zero);
-            var full = new BoatSpeedModel(); full.Tick(1f, 1f);
+            var full = new BoatSpeedModel(); full.Tick(1f, BoatSpeedModel.MaxPower);
             model.Tick(1f, 2f);
             Assert.That(model.Speed, Is.EqualTo(full.Speed));
             Assert.Throws<ArgumentOutOfRangeException>(() => new BoatSpeedModel(0f));

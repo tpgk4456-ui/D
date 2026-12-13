@@ -15,6 +15,7 @@ namespace EyesOnTheLight.Tests
     {
         private bool previousDesktop;
         private float previousTimeScale;
+        private float previousCaptureDelta;
         private InputSettings.UpdateMode previousUpdateMode;
         private InputSettings.BackgroundBehavior previousBackground;
         private InputSettings.EditorInputBehaviorInPlayMode previousEditorInput;
@@ -27,6 +28,8 @@ namespace EyesOnTheLight.Tests
         {
             previousDesktop = DesktopMode.ForceDesktopForTests;
             previousTimeScale = Time.timeScale;
+            previousCaptureDelta = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 60f;
             previousKeyboard = Keyboard.current;
             previousCursor = Cursor.lockState;
             previousCursorVisible = Cursor.visible;
@@ -58,6 +61,7 @@ namespace EyesOnTheLight.Tests
                 settings.editorInputBehaviorInPlayMode = previousEditorInput;
                 DesktopMode.ForceDesktopForTests = previousDesktop;
                 Time.timeScale = previousTimeScale;
+                Time.captureDeltaTime = previousCaptureDelta;
                 Cursor.lockState = previousCursor;
                 Cursor.visible = previousCursorVisible;
             }
@@ -74,75 +78,86 @@ namespace EyesOnTheLight.Tests
             StoryDirector.Instance.Dialogue.Skip();
         }
 
-        [UnityTest, Timeout(20000)]
-        public IEnumerator RealHeldRRowsPausesAndReleaseCoastsAtAnyLookYaw()
+        private IEnumerator TapNextBeat(SwingRowing rowing)
+        {
+            double beat = rowing.Rhythm.NextBeatTime;
+            while (!rowing.Paused && rowing.Rhythm.Elapsed + Time.deltaTime < beat) yield return null;
+            if (rowing.Paused) yield break; // The goal can stop the clock while waiting for the next tap.
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator OnBeatRTapsReachThe160MetreGoalInAbout37Seconds()
         {
             yield return LoadBoat();
             var progress = Object.FindAnyObjectByType<BoatProgress>();
-            var rowing = Object.FindAnyObjectByType<SwingRowing>();
+            var rowing = progress.rowing;
+            for (int i = 0; i < 42 && !progress.Model.HasReachedGoal; i++)
+                yield return TapNextBeat(rowing);
+            Assert.That(progress.Model.HasReachedGoal, Is.True,
+                $"distance={progress.Distance}, paused={progress.Model.Paused}, stopped={progress.Model.RowingStopped}, hits={rowing.Rhythm.PerfectCount}, off-beat={rowing.Rhythm.OffBeatCount}");
+            Assert.That(rowing.Rhythm.Elapsed, Is.InRange(35d, 42d));
+            Assert.That(rowing.Rhythm.PerfectCount, Is.GreaterThan(30));
+            Assert.That(rowing.Rhythm.GoodCount, Is.Zero);
+            Assert.That(rowing.Rhythm.OffBeatCount, Is.Zero);
+            TestContext.WriteLine($"S1 R taps: goal at {rowing.Rhythm.Elapsed:F3} active seconds");
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator OnBeatRTapsGivePerfectsPauseWithStoryAndCoastAtAnyLookYaw()
+        {
+            yield return LoadBoat();
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            var rowing = progress.rowing;
             var rig = Object.FindAnyObjectByType<DesktopRig>();
-            Assert.That(rowing.progress, Is.SameAs(progress));
             Assert.That(rig.isActiveAndEnabled, Is.True);
-            progress.enabled = false; rowing.enabled = false; // Manual deterministic time, real keyboard polling.
-            progress.GetComponent<BoatRocker>().enabled = false;
-            Vector3 position = progress.transform.position;
             rig.SetLookAngles(90f, 0f);
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
-            yield return null; yield return null;
-            rowing.Step(0.02f);
-            Assert.That(rowing.StrokePower, Is.EqualTo(0.85f));
-            for (int i = 0; i < 100; i++) { rowing.Step(0.02f); progress.Step(0.02f, rowing.StrokePower); }
-            Assert.That(progress.Speed, Is.GreaterThan(0f));
-            Assert.That(progress.Distance, Is.GreaterThan(0f));
-            var travel = progress.GetComponent<BoatTravel>(); travel.Apply();
-            Assert.That(Vector3.Distance(progress.transform.position, position + travel.StartForward * progress.Distance), Is.LessThan(1e-4f));
-            Assert.That(Vector3.Distance(progress.transform.position, position), Is.GreaterThan(1f));
-            float speed = progress.Speed, distance = progress.Distance, phase = rowing.StrokePhase;
+            for (int i = 0; i < 3; i++) yield return TapNextBeat(rowing);
+            Assert.That(rowing.Rhythm.PerfectCount, Is.EqualTo(3));
+            Assert.That(progress.Distance, Is.GreaterThan(1f));
             var story = Object.FindAnyObjectByType<BoatStoryController>().Story;
             story.PlaySequence(new[] { "S1_06" });
-            rowing.Step(10f); progress.Step(10f, 1f);
+            yield return null;
+            double beatTime = rowing.Rhythm.Elapsed;
+            float speed = progress.Speed, distance = progress.Distance, phase = rowing.StrokePhase;
+            yield return new WaitForSeconds(0.3f);
             Assert.That(progress.Model.Paused, Is.True);
-            travel.Apply();
-            Assert.That(Vector3.Distance(progress.transform.position, position + travel.StartForward * distance), Is.LessThan(1e-4f));
             Assert.That(rowing.StrokePower, Is.Zero);
+            Assert.That(rowing.Rhythm.Elapsed, Is.EqualTo(beatTime));
             Assert.That(rowing.StrokePhase, Is.EqualTo(phase));
             Assert.That(progress.Speed, Is.EqualTo(speed));
             Assert.That(progress.Distance, Is.EqualTo(distance));
             story.Dialogue.Skip();
-            Assert.That(progress.Model.Paused, Is.False);
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-            yield return null; yield return null;
-            rowing.Step(0.02f); progress.Step(0.1f, rowing.StrokePower);
-            Assert.That(rowing.StrokePower, Is.Zero);
-            Assert.That(progress.Speed, Is.LessThan(speed));
-            Assert.That(progress.Distance, Is.GreaterThan(distance));
-            for (int i = 0; i < 1000; i++) progress.Step(0.02f);
+            yield return new WaitForSeconds(14f);
             Assert.That(progress.Speed, Is.Zero);
-            // A stationary player receives the once-only slow-speed bark after six active seconds.
+            Assert.That(progress.Distance, Is.GreaterThan(distance));
             Assert.That(story.Barks.State.HasSeen("S1_13"), Is.True);
         }
 
         [UnityTest, Timeout(20000)]
-        public IEnumerator HeldRAdvancesBoatAndFollowersInRealFrames()
+        public IEnumerator TimedRTapsAdvanceBoatAndFollowersInRealFrames()
         {
             yield return LoadBoat();
-            yield return null; // Place the newly shown T1 panel before measuring its head-relative offset.
+            yield return null;
             var progress = Object.FindAnyObjectByType<BoatProgress>();
             var travel = progress.GetComponent<BoatTravel>();
             var weather = Object.FindAnyObjectByType<WeatherController>();
             var head = Camera.main.transform;
             var subtitle = Object.FindAnyObjectByType<Subtitle>().GetComponentInChildren<Canvas>();
             var hint = Object.FindAnyObjectByType<HintCard>().GetComponentInChildren<Canvas>();
+            var hud = Object.FindAnyObjectByType<RhythmRingHud>();
             Vector3 subtitleOffset = subtitle.transform.position - head.position;
             Vector3 hintOffset = hint.transform.position - head.position;
+            Vector3 hudOffset = hud.HudCanvas.transform.position - head.position;
             Vector3 start = progress.transform.position;
             Vector3 headLocal = progress.transform.InverseTransformPoint(head.position);
             Vector3 rainLocal = weather.rain.transform.localPosition;
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R));
-            yield return new WaitForSeconds(2.2f);
+            for (int i = 0; i < 3; i++) yield return TapNextBeat(progress.rowing);
+            Assert.That(progress.rowing.Rhythm.PerfectCount, Is.EqualTo(3));
             Assert.That(progress.Distance, Is.GreaterThan(1f));
-            // WaitForSeconds resumes after Update but before LateUpdate, where BoatTravel applies
-            // this frame's Distance, so the hull may trail by at most one frame of travel here.
             float frameTravel = progress.Speed * Time.deltaTime;
             Assert.That(Vector3.Distance(progress.transform.position, start + travel.StartForward * progress.Distance),
                 Is.LessThan(frameTravel + 1e-4f));
@@ -150,16 +165,103 @@ namespace EyesOnTheLight.Tests
             Assert.That(Vector3.Distance(weather.rain.transform.position, progress.transform.TransformPoint(rainLocal)), Is.LessThan(1e-4f));
             Assert.That(Vector3.Distance(subtitle.transform.position - head.position, subtitleOffset), Is.LessThan(0.001f));
             Assert.That(Vector3.Distance(hint.transform.position - head.position, hintOffset), Is.LessThan(0.001f));
+            Assert.That(Vector3.Distance(hud.HudCanvas.transform.position - head.position, hudOffset), Is.LessThan(0.001f));
             Assert.That(progress.GetComponent<BoatSpeedEffects>().bow.emission.rateOverTime.constant, Is.GreaterThan(0f));
             var story = Object.FindAnyObjectByType<BoatStoryController>().Story;
             story.PlaySequence(new[] { "S1_06" });
-            // Let LateUpdate apply the last pre-dialogue frame before sampling the held position.
             yield return null;
             Vector3 held = progress.transform.position;
             yield return new WaitForSeconds(0.2f);
             Assert.That(Vector3.Distance(progress.transform.position, held), Is.LessThan(1e-4f));
             Assert.That(progress.GetComponent<BoatSpeedEffects>().rush.volume, Is.Zero);
+            Assert.That(hud.IsVisible, Is.False);
             story.Dialogue.Skip();
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator OnBeatRTapsTravelFasterThanRapidRSpamOverTheSameDuration()
+        {
+            float timedDistance = 0f;
+            foreach (bool timed in new[] { true, false })
+            {
+                yield return LoadBoat();
+                var progress = Object.FindAnyObjectByType<BoatProgress>();
+                var rowing = progress.rowing;
+                double nextStroke = timed ? rowing.Rhythm.NextBeatTime : rowing.Rhythm.Elapsed;
+                for (int frame = 0; frame < 12 * 60; frame++)
+                {
+                    bool tap = rowing.Rhythm.Elapsed + Time.deltaTime + 1e-6 >= nextStroke;
+                    InputSystem.QueueStateEvent(keyboard, tap ? new KeyboardState(Key.R) : new KeyboardState());
+                    if (tap) nextStroke += timed ? rowing.Rhythm.Interval : 0.15d;
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                if (timed)
+                {
+                    timedDistance = progress.Distance;
+                    Assert.That(rowing.Rhythm.PerfectCount, Is.GreaterThan(8));
+                    Assert.That(rowing.Rhythm.OffBeatCount, Is.Zero);
+                }
+                else
+                {
+                    Assert.That(rowing.Rhythm.OffBeatCount, Is.GreaterThan(50));
+                    Assert.That(progress.Distance, Is.GreaterThan(0f));
+                    Assert.That(timedDistance, Is.GreaterThan(progress.Distance * 1.5f));
+                    TestContext.WriteLine($"12 s: on-beat {timedDistance:F2} m; rapid R spam {progress.Distance:F2} m");
+                }
+            }
+        }
+
+        [UnityTest, Timeout(40000)]
+        public IEnumerator HoldingROnlyGivesOneGentleStrokeWhileDisciplesKeepTheBeat()
+        {
+            yield return LoadBoat();
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            var rowing = progress.rowing;
+            var rower = Object.FindAnyObjectByType<DiscipleRower>();
+            Assert.That(rower.leftArm, Is.Not.Null);
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.R)); // Outside the first window.
+            yield return null;
+            Assert.That(rowing.Rhythm.LastJudgment.Grade, Is.EqualTo(RowingGrade.OffBeat));
+            Assert.That(rowing.HitKick, Is.GreaterThan(0f).And.LessThan(1f));
+            Assert.That(Object.FindAnyObjectByType<RhythmRingHud>().JudgmentText.text, Is.Empty);
+            yield return null;
+            Quaternion arm = rower.leftArm.localRotation;
+            var oar = Object.FindAnyObjectByType<Oar>();
+            Quaternion oarPose = oar.transform.localRotation;
+            yield return new WaitForSeconds(0.25f);
+            Assert.That(Quaternion.Angle(rower.leftArm.localRotation, arm), Is.GreaterThan(1f));
+            Assert.That(Quaternion.Angle(oar.transform.localRotation, oarPose), Is.GreaterThan(1f));
+            yield return new WaitForSeconds(3f);
+            Assert.That(rowing.Rhythm.PerfectCount + rowing.Rhythm.GoodCount, Is.Zero);
+            Assert.That(rowing.Rhythm.OffBeatCount, Is.EqualTo(1), "Holding R cannot create more rising edges");
+            Assert.That(progress.Distance, Is.GreaterThan(0f));
+            yield return new WaitForSeconds(30f);
+            Assert.That(progress.Speed, Is.Zero);
+        }
+
+        [UnityTest, Timeout(20000)]
+        public IEnumerator RhythmHudExistsWhileRowingAndHidesAtReveal()
+        {
+            yield return LoadBoat();
+            yield return null;
+            var progress = Object.FindAnyObjectByType<BoatProgress>();
+            var hud = Object.FindAnyObjectByType<RhythmRingHud>();
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(hud.IsVisible, Is.True);
+            Assert.That(hud.transform.IsChildOf(progress.transform), Is.True);
+            Assert.That(hud.HudCanvas.renderMode, Is.EqualTo(RenderMode.WorldSpace));
+            Assert.That(hud.HudCanvas.worldCamera, Is.EqualTo(Camera.main));
+            Vector3 offset = hud.HudCanvas.transform.position - Camera.main.transform.position;
+            Assert.That(offset.z, Is.EqualTo(1.6f).Within(0.01f));
+            Assert.That(offset.y, Is.EqualTo(-0.25f).Within(0.01f));
+            Assert.That(hud.OuterRing.anchoredPosition, Is.EqualTo(hud.TargetRing.anchoredPosition));
+            Assert.That(hud.OuterRing.sizeDelta, Is.EqualTo(hud.TargetRing.sizeDelta));
+            Assert.That(hud.TargetRing.GetComponent<UnityEngine.UI.Image>().sprite, Is.Not.Null);
+            progress.Model.CompleteRoute();
+            yield return null; yield return null;
+            Assert.That(Object.FindAnyObjectByType<StormEvents>().LightRevealed, Is.True);
+            Assert.That(hud.IsVisible, Is.False);
         }
 
         [UnityTest, Timeout(20000)]

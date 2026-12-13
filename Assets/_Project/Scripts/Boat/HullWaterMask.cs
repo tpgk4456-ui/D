@@ -8,6 +8,7 @@ namespace EyesOnTheLight.Boat
     {
         public Transform boat;
         public Renderer[] water = System.Array.Empty<Renderer>();
+        public const float HullFloor = -2f;
         private MaterialPropertyBlock block;
         private static readonly float[] Stations = { -5.25f, -5.15f, -4.38f, -3.2f, -1.65f, 0f, 1.7f, 3.25f, 4.42f, 5.25f, 5.35f };
         private static readonly float[] Widths = { 0.08f, 0.17f, 1.01f, 1.46f, 1.72f, 1.8f, 1.63f, 1.26f, 0.66f, 0.095f, 0.04f };
@@ -36,7 +37,8 @@ namespace EyesOnTheLight.Boat
         {
             if (boat == null) return false;
             Vector3 p = boat.InverseTransformPoint(worldPoint);
-            return p.y >= -2f && p.y <= 1.5f && Mathf.Abs(p.x) < HalfWidth(p.z);
+            // No ceiling: even a storm crest above the gunwale must never draw inside the hull.
+            return p.y >= HullFloor && Mathf.Abs(p.x) < HalfWidth(p.z);
         }
         private void LateUpdate() => Apply();
         private void OnDisable()

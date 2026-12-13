@@ -6,16 +6,12 @@ namespace EyesOnTheLight.EditorTools
 {
     public static partial class SceneBuilder
     {
-        private static void ConfigureBoatHullMask(Transform boat, Palette palette)
+        private static void ConfigureBoatHullMask(Transform boat)
         {
-            // CreateEnvironment gives the imported lake this scene name before building the boat.
-            var lake = GameObject.Find("Water (" + WaterModels[1] + ")");
-            if (lake == null) throw new System.InvalidOperationException("S1 hull masking requires the storm lake.");
+            var sea = GameObject.Find("Storm Sea");
+            if (sea == null) throw new System.InvalidOperationException("S1 hull masking requires the visual storm sea.");
             var mask = boat.gameObject.AddComponent<HullWaterMask>();
-            mask.boat = boat.Find("Rocking Hull"); mask.water = lake.GetComponentsInChildren<Renderer>();
-            var water = Material("S1 Hull Masked Water", "EyesOnTheLight/BoatMaskedWater", Color.white);
-            water.CopyPropertiesFromMaterial(palette.lowPoly);
-            foreach (var renderer in mask.water) renderer.sharedMaterial = water;
+            mask.boat = boat.Find("Rocking Hull"); mask.water = sea.GetComponentsInChildren<Renderer>();
             mask.Apply();
         }
 

@@ -33,6 +33,7 @@ Material:
     - _DstBlend: 1
     - _SrcBlend: 5
     - _VertexColor: 0
+    - _ZTest: 4
     - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 3.5, g: 3.0786781, b: 2.3535511, a: 0.95}

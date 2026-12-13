@@ -333,18 +333,12 @@ namespace EyesOnTheLight.Flow
             var spawner = FindAnyObjectByType<ObstacleSpawner>();
 
             float w = 360f, x = Screen.width - w - 10f;
-            Box(new Rect(x, 10f, w, 150f));
-            GUI.Label(new Rect(x + 10f, 14f, w, 24f), Localization.Format("spring", Mathf.RoundToInt(gauge.Spring * 100f)), style);
-            GUI.color = new Color(0.2f, 0.2f, 0.25f);
-            GUI.DrawTexture(new Rect(x + 10f, 40f, w - 20f, 14f), white);
-            GUI.color = gauge.Spring > 0.3f ? new Color(1f, 0.8f, 0.4f) : new Color(1f, 0.35f, 0.3f);
-            GUI.DrawTexture(new Rect(x + 10f, 40f, (w - 20f) * gauge.Spring, 14f), white);
-            GUI.color = Color.white;
+            Box(new Rect(x, 10f, w, 110f));
             string focus = Localization.Text(gauge.IsFocused ? "focus_on" : "focus_off");
             string state = sink != null ? Localization.Text("state_" + sink.State) : "-";
             string section = spawner != null && spawner.CurrentSection != null ? Localization.Resolve("section_" + spawner.CurrentSection.sectionName) : "-";
             string body = pose == null ? "-" : Localization.Text(pose.IsDucking ? "pose_duck" : pose.IsLeaningLeft ? "pose_left" : pose.IsLeaningRight ? "pose_right" : "pose_stand");
-            GUI.Label(new Rect(x + 10f, 60f, w - 20f, 100f),
+            GUI.Label(new Rect(x + 10f, 14f, w - 20f, 100f),
                 Localization.Format("hud_status", focus, state, body, section,
                     sink != null ? sink.RescueCount : 0, FormatTime(RunStats.Current.Time)), style);
         }

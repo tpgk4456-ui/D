@@ -15,7 +15,7 @@ namespace EyesOnTheLight
         [Min(0f)] public float walkScale = 1.2f;
         [Min(0.01f)] public float smoothing = 10f;
         public bool allowKeyboardDebug = true;
-        public Key debugKey = Key.Space;
+        public Key debugKey = Key.R;
         [Tooltip("False in desktop test mode: only the debug key drives walking, hand motion is ignored.")]
         public bool useHandMotion = true;
         public bool Paused { get; set; }

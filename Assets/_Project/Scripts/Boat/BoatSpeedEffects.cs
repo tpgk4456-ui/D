@@ -9,8 +9,7 @@ namespace EyesOnTheLight.Boat
         public BoatProgress progress;
         public ParticleSystem bow, port, starboard;
         public AudioSource rush;
-        // Full thrust settles below the 7 m/s safety cap because of water drag.
-        public const float FullEffectSpeed = (BoatSpeedModel.Acceleration - BoatSpeedModel.Drag) / BoatSpeedModel.WaterDrag;
+        public const float FullEffectSpeed = BoatSpeedModel.MaxSpeed;
         public float NormalizedSpeed { get; private set; }
 
         private void LateUpdate() => Apply();

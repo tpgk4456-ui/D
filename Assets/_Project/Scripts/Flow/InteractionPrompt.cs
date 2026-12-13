@@ -90,7 +90,7 @@ namespace EyesOnTheLight.Flow
                     Show(desktop ? "control_click" : "control_trigger", "prompt_choose_light");
                 return;
             }
-            if (progress != null && !progress.Model.Paused)
+            if (progress != null && !progress.Model.Paused && !progress.Model.RowingStopped)
             {
                 if (!progress.Model.HasReachedGoal && (storm == null || !storm.LightRevealed))
                 {
@@ -118,7 +118,7 @@ namespace EyesOnTheLight.Flow
                     { Show(desktop ? "control_click" : "control_hand", "prompt_deflect"); return; }
                 // Looking at the light uses no button; keep that instruction in the HintCards.
                 if (desktop && walking.allowKeyboardDebug && !gauge.IsFocused && gauge.Spring > 0f)
-                    Show("control_space", "prompt_walk");
+                    Show("control_r", "prompt_walk");
             }
             if (results != null && results.PanelCanvas != null && results.PanelCanvas.gameObject.activeInHierarchy)
             {
