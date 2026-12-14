@@ -21,8 +21,7 @@ namespace EyesOnTheLight.EditorTools
         {
             var shift = new Vector3(2f, 0f, -2f);
             var shoreModel = Model("Lakeshore", null, shift, Vector3.zero, 1f, palette);
-            foreach (var renderer in shoreModel.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = palette.shoreLowPoly;
-            var hills = Model("Hills", null, shift, Vector3.zero, 1f, palette);
+            foreach (var renderer in shoreModel.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = palette.shoreBeach;
             var scene = new GameObject("Shore Departure Quests").AddComponent<ShoreSceneController>();
             scene.origin = rig.origin.transform;
             scene.head = rig.head;
@@ -31,11 +30,12 @@ namespace EyesOnTheLight.EditorTools
             scene.walkArea = CreateSandArea(shoreModel, rig);
             UnityEventTools.AddPersistentListener(scene.walkArea.GetComponent<TeleportationArea>().teleporting, scene.Teleported);
             var sand = scene.walkArea.gameObject;
-            CreateShoreMainland(shoreModel, hills, scene.walkArea, palette);
+            var background = CreateS0Terrain(shoreModel, scene.walkArea, palette);
+            var hills = background.GetComponentInChildren<Terrain>().gameObject;
             rig.origin.transform.SetPositionAndRotation(new Vector3(0, ShoreHeight(sand, Vector3.zero), 0), Quaternion.Euler(0, 20, 0));
 
             // Bring the bow within arm's reach of dry sand while retaining the title composition.
-            // Measured against Water_Day: even the end floorboards clear the lake at the bob trough.
+            // The Idyllic lake retains Water_Day's zero rest height; end floorboards clear it at the bob trough.
             // The keel remains submerged; moving the root keeps hull, sockets and cargo together.
             var boat = Model("Boat_Calm", null, new Vector3(3.5f, 0.23f, 6.2f), new Vector3(0, -67, 0), 0.65f, palette);
             scene.boat = boat.transform;
@@ -69,8 +69,8 @@ namespace EyesOnTheLight.EditorTools
             cargoCollider.size = new Vector3(2.6f, 1.4f, 7.4f);
             cargo.AddComponent<ShoreCargoTrigger>().basketSocket = basketSocket;
 
-            StandingDisciple("Disciple_Standing_B", new Vector3(-1.3f, 0, 5.4f), sand, rig.head, palette);
-            StandingDisciple("Disciple_Standing_D", new Vector3(0.2f, 0, 5.4f), sand, rig.head, palette);
+            StandingDisciple("Disciple_Standing_B", new Vector3(-1.3f, 0, 5.4f), sand, scene.bow, palette);
+            StandingDisciple("Disciple_Standing_D", new Vector3(0.2f, 0, 5.4f), sand, scene.bow, palette);
             scene.firstOar = ShoreProp(scene, "Oar_Prop", "Oar 1 - Tree", new Vector3(-1.0f, 0, 0.95f),
                 new Vector3(68, 25, 0), ShoreItemKind.Oar, sand, palette);
             scene.firstOar.oarId = 0;
@@ -119,19 +119,20 @@ namespace EyesOnTheLight.EditorTools
                     float height = RenderBounds(basket.gameObject).size.y;
                     basket.transform.position += Vector3.up * height * level;
                 }
-            CreateShoreTrunks(shoreModel);
             CreateShoreLookPoints(scene, hills, sand, palette);
+            CompleteS0Background(shoreModel, background, scene);
             return scene;
         }
 
-        private static void StandingDisciple(string name, Vector3 position, GameObject sand, Transform head, Palette palette)
+        private static void StandingDisciple(string name, Vector3 position, GameObject sand, Transform boatBow, Palette palette)
         {
             var disciple = Model(name, null, position, Vector3.zero, 1, palette);
-            Vector3 away = position - head.position;
+            // Models face local -Z. Watch the boat's bow on the lake, away from the player start.
+            Vector3 away = position - boatBow.position;
             away.y = 0;
             disciple.transform.rotation = Quaternion.LookRotation(away, Vector3.up);
             GroundModel(disciple, sand);
-            disciple.AddComponent<ShoreDisciple>().head = head;
+            disciple.AddComponent<ShoreDisciple>();
         }
 
         private static void CreateShoreBilgeLiner(Transform boat, Palette palette)
@@ -367,21 +368,6 @@ namespace EyesOnTheLight.EditorTools
                 var wall = Child("Invisible Bank Boundary", root, (a + b) * 0.5f + Vector3.up * 1.3f);
                 wall.transform.rotation = Quaternion.LookRotation(delta);
                 wall.AddComponent<BoxCollider>().size = new Vector3(0.12f, 2.6f, delta.magnitude + 0.02f);
-            }
-        }
-
-        private static void CreateShoreTrunks(GameObject shoreModel)
-        {
-            var anchors = shoreModel.GetComponentsInChildren<Transform>()
-                .Where(t => t.name.StartsWith("S0_Trunk_", StringComparison.Ordinal)).ToArray();
-            if (anchors.Length != 8) throw new InvalidOperationException("Re-export Lakeshore with its eight S0 trunk anchors.");
-            foreach (var anchor in anchors)
-            {
-                // plant_tree's trunk extends from -0.18 to 0.77, radius 0.115, before anchor scale.
-                var capsule = anchor.gameObject.AddComponent<CapsuleCollider>();
-                capsule.center = Vector3.up * 0.295f;
-                capsule.radius = 0.115f;
-                capsule.height = 0.95f;
             }
         }
 

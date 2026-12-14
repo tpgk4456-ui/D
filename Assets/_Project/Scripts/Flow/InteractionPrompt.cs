@@ -25,17 +25,15 @@ namespace EyesOnTheLight.Flow
         private ShoreSceneController shore;
         private ShoreItem[] items;
         private BoatProgress progress;
-        private BalanceController balance;
-        private RollingBarrel barrel;
         private StormEvents storm;
-        private SwingingBoom boom;
         private ArmSwingLocomotion walking;
         private WindUpGauge gauge;
         private SinkRescueController sink;
         private ResultPanel results;
-        private Oar[] oars;
         private Canvas[] storyCanvases;
         private readonly Vector3[] corners = new Vector3[4];
+        public const float NearMissDuration = 0.75f;
+        private float nearMissUntil;
 
         public void Configure(Transform cameraHead)
         {
@@ -64,19 +62,30 @@ namespace EyesOnTheLight.Flow
             shore = FindAnyObjectByType<ShoreSceneController>();
             items = FindObjectsByType<ShoreItem>(FindObjectsInactive.Include);
             progress = FindAnyObjectByType<BoatProgress>();
-            balance = FindAnyObjectByType<BalanceController>();
-            barrel = FindAnyObjectByType<RollingBarrel>();
             storm = FindAnyObjectByType<StormEvents>();
-            boom = FindAnyObjectByType<SwingingBoom>();
             walking = FindAnyObjectByType<ArmSwingLocomotion>();
             gauge = FindAnyObjectByType<WindUpGauge>();
             sink = FindAnyObjectByType<SinkRescueController>();
             results = FindAnyObjectByType<ResultPanel>();
-            oars = FindObjectsByType<Oar>();
         }
 
-        private void OnEnable() => Localization.Changed += RefreshPresentation;
-        private void OnDisable() { Localization.Changed -= RefreshPresentation; Hide(); }
+        private void OnEnable()
+        {
+            Localization.Changed += RefreshPresentation;
+            ObstacleEvents.OnNearMiss += NearMiss;
+        }
+        private void OnDisable()
+        {
+            Localization.Changed -= RefreshPresentation;
+            ObstacleEvents.OnNearMiss -= NearMiss;
+            nearMissUntil = 0f;
+            Hide();
+        }
+        private void NearMiss(ObstacleBase obstacle)
+        {
+            if (obstacle != null && obstacle.Context != null && obstacle.Context.head == head)
+                nearMissUntil = Time.unscaledTime + NearMissDuration;
+        }
         private void LateUpdate() => RefreshPresentation();
 
         public void RefreshPresentation()
@@ -89,6 +98,8 @@ namespace EyesOnTheLight.Flow
                 if (story != null) storyCanvases = story.GetComponentsInChildren<Canvas>(true);
             }
             if (story != null && story.Dialogue.IsOpen) return;
+            if (Time.unscaledTime < nearMissUntil && (gauge == null || !gauge.Paused))
+            { Show("control_body", "prompt_close"); return; }
             bool desktop = DesktopMode.IsActive;
             if (shore != null) { ShorePrompt(desktop); return; }
             if (storm != null && storm.CanChooseLight)
@@ -98,24 +109,11 @@ namespace EyesOnTheLight.Flow
                     Show(desktop ? "control_click" : "control_trigger", "prompt_choose_light");
                 return;
             }
-            if (progress != null && !progress.Model.Paused)
+            if (progress != null && !progress.Model.Paused && !progress.Model.RowingStopped)
             {
-                if (barrel != null && barrel.IsRolling)
-                { Show(desktop ? "control_click" : "control_hand", "prompt_block_barrel"); return; }
-                if (boom != null && !boom.Paused && boom.Phase != BoomPhase.Waiting)
-                { Show(desktop ? "control_ctrl" : "control_body", "prompt_duck"); return; }
-                if (balance != null && balance.MissionActive)
-                { Show(desktop ? "control_qe" : "control_body", "prompt_balance"); return; }
                 if (!progress.Model.HasReachedGoal && (storm == null || !storm.LightRevealed))
                 {
-                    if (desktop && progress.allowKeyboardDebug) Show("control_r", "prompt_row");
-                    else if (!desktop && oars != null)
-                        foreach (var oar in oars)
-                        {
-                            var grab = oar.GetComponent<XRGrabInteractable>();
-                            if (grab != null && grab.isHovered && !grab.isSelected)
-                            { Show("control_grip", "prompt_row"); break; }
-                        }
+                    Show(desktop ? "control_r" : "control_swing", desktop ? "prompt_row" : "prompt_swing_row");
                 }
                 return;
             }
@@ -139,7 +137,7 @@ namespace EyesOnTheLight.Flow
                     { Show(desktop ? "control_click" : "control_hand", "prompt_deflect"); return; }
                 // Looking at the light uses no button; keep that instruction in the HintCards.
                 if (desktop && walking.allowKeyboardDebug && !gauge.IsFocused && gauge.Spring > 0f)
-                    Show("control_space", "prompt_walk");
+                    Show("control_r", "prompt_walk");
             }
             if (results != null && results.PanelCanvas != null && results.PanelCanvas.gameObject.activeInHierarchy)
             {
@@ -215,6 +213,7 @@ namespace EyesOnTheLight.Flow
             if (PromptCanvas == null || head == null) return;
             control.text = Localization.Text(controlKey);
             action.text = Localization.Text(actionKey);
+            action.fontSize = 48;
             PromptCanvas.gameObject.SetActive(true);
             for (int side = 0; side < 2; side++)
             {

@@ -84,17 +84,38 @@ namespace EyesOnTheLight.Tests
             float progress = boat.progress.Progress;
             float stormTime = boat.storm.Elapsed;
             float runTime = RunStats.Current.Time;
-            var phase = boat.boom.Phase;
             yield return new WaitForSeconds(0.15f);
-            boat.progress.Model.AddPull(10f, 1f);
-            Assert.That(boat.progress.Progress, Is.EqualTo(progress), "Opening blocks oar pulls and headwind");
-            Assert.That(boat.storm.Elapsed, Is.EqualTo(stormTime), "Opening pauses the 90 s clock");
+            boat.progress.Step(1f, 1f);
+            Assert.That(boat.progress.Progress, Is.EqualTo(progress), "Opening blocks swing rowing and speed integration");
+            Assert.That(boat.storm.Elapsed, Is.EqualTo(stormTime), "Opening pauses the 120 s clock");
             Assert.That(RunStats.Current.Time, Is.EqualTo(runTime));
-            Assert.That(boat.boom.Phase, Is.EqualTo(phase));
             SkipAndAssertClosed();
-            boat.storm.timeout = 0f; // This flow test drives the separately tested reveal clock.
-            Assert.That(DebugSceneControls.CompleteObjective(), Is.True);
+            var rhythm = new RhythmRowingModel();
+            int nextBeat = 0;
+            for (int i = 0; i < 3000 && !boat.progress.Model.HasReachedGoal; i++)
+            {
+                rhythm.Tick(0.02f);
+                // Tick can publish a beat a float epsilon before its nominal time. Keep an
+                // independent input schedule so advancing NextBeatTime cannot skip the tap.
+                if (rhythm.Elapsed + 1e-6 >= rhythm.BeatTime(nextBeat))
+                {
+                    Assert.That(rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Perfect));
+                    nextBeat++;
+                }
+                boat.progress.Step(0.02f, rhythm.StrokePower);
+            }
+            Assert.That(boat.progress.Model.HasReachedGoal, Is.True,
+                $"distance={boat.progress.Distance}, paused={boat.progress.Model.Paused}, stopped={boat.progress.Model.RowingStopped}, hits={rhythm.PerfectCount}, off-beat={rhythm.OffBeatCount}");
+            Assert.That(rhythm.Elapsed, Is.InRange(35d, 42d));
+            Assert.That(rhythm.OffBeatCount, Is.Zero);
+            var travel = boat.progress.GetComponent<BoatTravel>(); travel.Apply();
+            Assert.That(Vector3.Distance(travel.transform.position,
+                travel.StartPosition + travel.StartForward * boat.progress.Distance), Is.LessThan(1e-4f));
+            Assert.That(boat.progress.Distance, Is.GreaterThanOrEqualTo(160f));
             boat.storm.Step(0.01f);
+            Assert.That(boat.progress.Model.RowingStopped, Is.True);
+            boat.progress.Step(2.02f); travel.Apply();
+            Assert.That(boat.progress.Speed, Is.Zero);
             boat.storm.Step(LightRevealModel.FadeSeconds + LightRevealModel.ApproachSeconds);
             yield return Until(() => boat.Story.Dialogue.IsOpen, "S1 light dialogue opened");
             Assert.That(boat.storm.CanChooseLight, Is.False);

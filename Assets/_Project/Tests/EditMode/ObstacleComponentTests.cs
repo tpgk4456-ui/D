@@ -55,6 +55,12 @@ namespace EyesOnTheLight.Tests
             return (T)obstacle;
         }
 
+        private static void Advance(ObstacleBase obstacle, float duration)
+        {
+            int frames = Mathf.CeilToInt(duration / 0.01f);
+            for (int i = 0; i < frames; i++) obstacle.Step(duration / frames);
+        }
+
         [TearDown]
         public void TearDown()
         {
@@ -82,19 +88,22 @@ namespace EyesOnTheLight.Tests
                 cancelled.Cancel();
                 Assert.That(passages, Is.Zero);
                 var missed = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
-                missed.Step(6f);
+                Advance(missed, 1.5f);
+                player.head.localPosition += Vector3.forward * 2f;
+                Advance(missed, 4.1f);
+                player.head.localPosition -= Vector3.forward * 2f;
                 Assert.That(passages, Is.EqualTo(1));
                 Assert.That(deflections, Is.Zero, "A miss is not a hand deflection");
                 var hit = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
-                hit.Step(1.5f);
+                Advance(hit, 3.1f);
                 hit.OnHeadHit(null);
                 Assert.That(passages, Is.EqualTo(2), "Hit obstacles also finish their tutorial");
                 var deflected = Spawn<FlyingDebris>(ObstacleType.FlyingDebris, ObstacleSide.Right);
-                deflected.Step(1.5f);
-                Assert.That(deflected.TryDeflect(Vector3.right * 2f, player.head.position), Is.True);
+                Advance(deflected, 1.5f);
+                Assert.That(deflected.TryDeflect(Vector3.right * 2f, deflected.transform.position), Is.True);
                 Assert.That(deflections, Is.EqualTo(1));
                 Assert.That(passages, Is.EqualTo(2));
-                deflected.Step(0.5f);
+                deflected.Step(0.51f);
                 Assert.That(passages, Is.EqualTo(3));
                 Assert.That(warnings, Is.EqualTo(4));
             }
@@ -108,9 +117,9 @@ namespace EyesOnTheLight.Tests
 
         [TestCase(ObstacleType.FloatingDebris, 0f)]
         [TestCase(ObstacleType.FlyingDebris, 1.5f)]
-        [TestCase(ObstacleType.SideWave, 2f)]
+        [TestCase(ObstacleType.SideWave, 1.2f)]
         [TestCase(ObstacleType.Lightning, 1.5f)]
-        [TestCase(ObstacleType.WaveWall, 3f)]
+        [TestCase(ObstacleType.WaveWall, 1.5f)]
         public void FactoryCreatesEachPrimitiveObstacleWithDesignWarning(ObstacleType type, float warning)
         {
             ObstacleBase obstacle = Spawn<ObstacleBase>(type);
@@ -151,7 +160,7 @@ namespace EyesOnTheLight.Tests
             {
                 debris.OnHeadHit(null);
                 Assert.That(player.gauge.Spring, Is.EqualTo(1f));
-                debris.Step(1.5f);
+                Advance(debris, 3.1f);
                 debris.OnHeadHit(null);
                 debris.OnHeadHit(null);
                 Assert.That(player.gauge.Spring, Is.EqualTo(0.75f));
@@ -179,9 +188,9 @@ namespace EyesOnTheLight.Tests
         {
             var debris = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
             Assert.That(debris.TryDeflect(Vector3.right * 2f, Vector3.zero), Is.False);
-            debris.Step(1.5f);
-            Assert.That(debris.TryDeflect(Vector3.right * 1.49f, Vector3.zero), Is.False);
-            Assert.That(debris.TryDeflect(Vector3.right * 1.5f, Vector3.zero), Is.True);
+            Advance(debris, 1.5f);
+            Assert.That(debris.TryDeflect(Vector3.right, Vector3.zero), Is.False);
+            Assert.That(debris.TryDeflect(Vector3.left, debris.transform.position), Is.True);
             Assert.That(debris.GetComponent<Rigidbody>().isKinematic, Is.False);
             debris.OnHeadHit(null);
             debris.Step(0.5f);
@@ -206,22 +215,21 @@ namespace EyesOnTheLight.Tests
             deflector.Sample(0.1f);
             Assert.That(deflector.Speed, Is.EqualTo(1.5f).Within(0.0001f));
             var debris = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
-            debris.Step(1.5f);
+            Advance(debris, 1.5f);
             deflector.HandleTrigger(debris.activeVisual.GetComponent<Collider>());
-            Assert.That(debris.IsDeflected, Is.True);
+            Assert.That(debris.IsDeflected, Is.False, "Physics trigger cannot grant a deflection");
         }
 
         [TestCase(ObstacleSide.Left, 0.3f)]
         [TestCase(ObstacleSide.Right, -0.3f)]
-        public void SideWaveUsesPoseAtImpactRatherThanAtWarning(ObstacleSide side, float lean)
+        public void SideWaveUsesFilteredPoseAcrossCrossingWindow(ObstacleSide side, float lean)
         {
             var wave = Spawn<SideWave>(ObstacleType.SideWave, side);
-            wave.Step(2f);
+            Advance(wave, 1.2f);
             wave.OnHeadHit(null);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f));
             player.head.localPosition += Vector3.right * lean;
-            wave.Step(0.25f);
-            wave.Step(0.25f);
+            Advance(wave, 0.51f);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f));
             Assert.That(stats.DodgesPerType[ObstacleType.SideWave], Is.EqualTo(1));
         }
@@ -230,7 +238,7 @@ namespace EyesOnTheLight.Tests
         public void SideWaveHitCostsThirtyPercentAndPushesRootOneMetreAwayHorizontally()
         {
             var wave = Spawn<SideWave>(ObstacleType.SideWave);
-            wave.Step(2.25f);
+            Advance(wave, 1.6f);
             Assert.That(player.gauge.Spring, Is.EqualTo(0.7f).Within(0.0001f));
             Assert.That(player.originRoot.position, Is.EqualTo(Vector3.back));
             wave.Step(1f);
@@ -243,22 +251,23 @@ namespace EyesOnTheLight.Tests
         {
             player.gauge.Hit(0.25f);
             var wave = Spawn<SideWave>(ObstacleType.SideWave);
-            wave.Step(2.5f);
+            Advance(wave, 1.7f);
             Assert.That(player.gauge.Spring, Is.EqualTo(0.75f));
             Assert.That(player.originRoot.position, Is.EqualTo(Vector3.zero));
         }
 
         [TestCase(false, 0.6f, 1, 0)]
         [TestCase(true, 1f, 0, 1)]
-        public void LightningEvaluatesHeadAtStrikeAndCompletesAfterStrike(bool escape, float spring, int hits, int dodges)
+        public void LightningWaitsForBestDistanceWindowAndCompletesAfterStrike(bool escape, float spring, int hits, int dodges)
         {
             var lightning = Spawn<Lightning>(ObstacleType.Lightning);
             Assert.That(lightning.radius, Is.EqualTo(1.2f));
             if (escape) player.head.position += Vector3.right * 2f;
-            lightning.Step(1.5f);
-            Assert.That(player.gauge.Spring, Is.EqualTo(spring).Within(0.0001f));
+            Advance(lightning, 1.5f);
+            Assert.That(player.gauge.Spring, Is.EqualTo(1f).Within(0.0001f));
             Assert.That(lightning.IsComplete, Is.False);
-            lightning.Step(0.25f);
+            Advance(lightning, 0.26f);
+            Assert.That(player.gauge.Spring, Is.EqualTo(spring).Within(0.0001f));
             Assert.That(stats.HitsPerType[ObstacleType.Lightning], Is.EqualTo(hits));
             Assert.That(stats.DodgesPerType[ObstacleType.Lightning], Is.EqualTo(dodges));
         }
@@ -277,35 +286,30 @@ namespace EyesOnTheLight.Tests
             if (cancel) lightning.Cancel();
             else
             {
-                lightning.Step(1.5f);
+                Advance(lightning, 1.5f);
                 Assert.That(fear.IsFearLook, Is.True);
-                lightning.Step(0.25f);
+                Advance(lightning, 0.26f);
             }
             Assert.That(fear.IsFearLook, Is.False);
             Assert.That(stats.DodgesPerType[ObstacleType.Lightning], Is.EqualTo(cancel ? 0 : 1));
         }
 
-        [Test]
-        public void WaveWallRequiresDuckingForWholePassAndEmptiesGaugeWhenStandingMidway()
+        [TestCase(0.05f, false)]
+        [TestCase(0.20f, true)]
+        public void WaveWallJudgesOnlyCrossingAndToleratesBriefPopUp(float popTime, bool hit)
         {
             var wall = Spawn<WaveWall>(ObstacleType.WaveWall);
-            Assert.That(wall.visualCue.activeSelf, Is.True);
-            Assert.That(wall.visualCue.GetComponent<Renderer>().sharedMaterial.renderQueue, Is.LessThan(3000));
             player.head.localPosition = Vector3.up * 1.2f;
-            wall.Step(3f);
-            wall.Step(0.5f);
-            Assert.That(player.gauge.Spring, Is.EqualTo(1f));
-            int empty = 0;
-            player.gauge.OnEmpty.AddListener(() => empty++);
+            Advance(wall, 1.5f);
+            Advance(wall, 0.65f);
             player.head.localPosition = Vector3.up * 1.7f;
-            wall.Step(0.1f);
-            Assert.That(player.gauge.IsEmpty, Is.True);
-            Assert.That(empty, Is.EqualTo(1));
+            Advance(wall, popTime);
             player.head.localPosition = Vector3.up * 1.2f;
-            wall.Step(1f);
+            Advance(wall, 1.5f - 0.65f - popTime + 0.02f);
             Assert.That(wall.IsComplete, Is.True);
-            Assert.That(stats.HitsPerType[ObstacleType.WaveWall], Is.EqualTo(1));
-            Assert.That(stats.DodgesPerType[ObstacleType.WaveWall], Is.Zero);
+            Assert.That(wall.WasHit, Is.EqualTo(hit));
+            Assert.That(stats.HitsPerType[ObstacleType.WaveWall], Is.EqualTo(hit ? 1 : 0));
+            Assert.That(stats.DodgesPerType[ObstacleType.WaveWall], Is.EqualTo(hit ? 0 : 1));
         }
 
         [Test]
@@ -313,12 +317,12 @@ namespace EyesOnTheLight.Tests
         {
             var wall = Spawn<WaveWall>(ObstacleType.WaveWall);
             player.head.localPosition = Vector3.up * 1.2f;
-            wall.Step(3f);
+            Advance(wall, 1.5f);
             wall.OnHeadHit(null);
-            wall.Step(1.49f);
+            Advance(wall, 1.48f);
             Assert.That(wall.IsComplete, Is.False);
             Assert.That(stats.DodgesPerType[ObstacleType.WaveWall], Is.Zero);
-            wall.Step(0.02f);
+            Advance(wall, 0.03f);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f));
             Assert.That(stats.DodgesPerType[ObstacleType.WaveWall], Is.EqualTo(1));
         }
@@ -328,12 +332,69 @@ namespace EyesOnTheLight.Tests
         {
             var debris = Spawn<FlyingDebris>(ObstacleType.FlyingDebris, ObstacleSide.Right,
                 new ObstacleParameters { telegraphDuration = 0.5f });
-            debris.Step(0.49f);
+            debris.Step(0.89f);
             Assert.That(debris.Phase, Is.EqualTo(ObstaclePhase.Telegraph));
             debris.Step(0.02f);
             Assert.That(debris.Phase, Is.EqualTo(ObstaclePhase.Active));
             debris.Cancel();
             Assert.That(stats.DodgesPerType[ObstacleType.FlyingDebris], Is.Zero);
+        }
+
+        [Test]
+        public void RigTravelDoesNotInflatePoseVelocityOrLean()
+        {
+            var history = new PoseHistory();
+            history.Add(player.Capture(0f, 0f, 0.01f));
+            player.originRoot.position += Vector3.forward * 20f;
+            history.Add(player.Capture(0.01f, 0f, 0.01f));
+            Assert.That(history.PeakVelocity(true), Is.EqualTo(Vector3.zero));
+            Assert.That(history[1].head, Is.EqualTo(history[0].head));
+            Assert.That(history[1].lean, Is.Zero);
+        }
+
+        [Test]
+        public void DebrisNearMissReportsOnceAndKeepsDodgeAndPassCounts()
+        {
+            var debris = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
+            int near = 0, passed = 0;
+            System.Action<ObstacleBase> onNear = o => { if (o == debris) near++; };
+            System.Action<ObstacleBase> onPass = o => { if (o == debris) passed++; };
+            ObstacleEvents.OnNearMiss += onNear;
+            ObstacleEvents.OnPassed += onPass;
+            try
+            {
+                Advance(debris, 1.5f);
+                player.head.localPosition += Vector3.forward * 0.35f;
+                Advance(debris, 4.1f);
+                debris.Step(1f);
+                Assert.That(debris.WasHit, Is.False);
+                Assert.That(near, Is.EqualTo(1));
+                Assert.That(passed, Is.EqualTo(1));
+                Assert.That(stats.DodgesPerType[ObstacleType.FlyingDebris], Is.EqualTo(1));
+            }
+            finally { ObstacleEvents.OnNearMiss -= onNear; ObstacleEvents.OnPassed -= onPass; }
+        }
+
+        [Test]
+        public void SlowContactBlocksSafelyWithoutDamageAndLaunchAimNeverHomes()
+        {
+            var debris = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
+            Advance(debris, 1.5f);
+            Assert.That(debris.TryDeflect(Vector3.zero, debris.transform.position), Is.True);
+            Assert.That(debris.IsBlocked, Is.True);
+            Advance(debris, 0.51f);
+            Assert.That(stats.DodgesPerType[ObstacleType.FlyingDebris], Is.EqualTo(1));
+            Assert.That(stats.HitsPerType[ObstacleType.FlyingDebris], Is.Zero);
+
+            var aimed = Spawn<FlyingDebris>(ObstacleType.FlyingDebris);
+            Advance(aimed, 1.5f);
+            Vector3 start = aimed.transform.position;
+            Advance(aimed, 0.1f);
+            Vector3 first = aimed.transform.position - start;
+            player.head.localPosition += Vector3.forward * 2f;
+            start = aimed.transform.position;
+            Advance(aimed, 0.1f);
+            Assert.That(Vector3.Distance(first, aimed.transform.position - start), Is.LessThan(0.0001f));
         }
     }
 }

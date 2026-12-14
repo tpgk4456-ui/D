@@ -18,11 +18,11 @@ namespace EyesOnTheLight.Tests
         private SceneSetup[] previousScenes;
 
         [OneTimeSetUp]
-        public void BuildScenes()
+        public void OpenSavedScenes()
         {
             previousScenes = EditorSceneManager.GetSceneManagerSetup();
             XriSamples.RequireImported();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
         }
 
         [OneTimeTearDown]
@@ -37,42 +37,20 @@ namespace EyesOnTheLight.Tests
         {
             EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
             Physics.SyncTransforms();
-            return SceneManager.GetActiveScene().GetRootGameObjects().Single(r => r.name == "S0 Mainland Terrain");
+            return GameObject.Find("S0 Terrain");
         }
 
         [Test]
-        public void MainlandIsCombinedStaticLitVertexColorGeometryWithinQuestBudget()
+        public void MainlandUsesEditableTerrainWithInstancedDetailsAndLitLayers()
         {
-            var root = OpenMainland();
-            var filters = root.GetComponentsInChildren<MeshFilter>();
-            Assert.That(filters, Has.Length.EqualTo(2));
-            Assert.That(filters.Sum(f => f.sharedMesh.triangles.Length / 3), Is.LessThan(25000));
-            Assert.That(root.GetComponentsInChildren<TeleportationArea>(), Is.Empty);
-            Assert.That(root.GetComponentsInChildren<Collider>(), Has.Length.EqualTo(1));
-            var material = filters[0].GetComponent<Renderer>().sharedMaterial;
-            Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/VertexColorLowPoly"));
-            foreach (var filter in filters)
-            {
-                Assert.That(filter.gameObject.isStatic, Is.True);
-                Assert.That(AssetDatabase.Contains(filter.sharedMesh), Is.True);
-                Assert.That(filter.sharedMesh.isReadable, Is.True, "Saved generated meshes remain available to editor checks");
-                Assert.That(filter.GetComponent<Renderer>().sharedMaterial, Is.SameAs(material));
-                Assert.That(filter.sharedMesh.colors, Has.Length.EqualTo(filter.sharedMesh.vertexCount));
-                Assert.That(filter.sharedMesh.colors.All(c => c.a == 1f), Is.True, "Terrain responds to departure sunset");
-            }
-            var ground = root.GetComponentInChildren<MeshCollider>();
-            Assert.That(AssetDatabase.Contains(ground.sharedMesh), Is.True);
-            Assert.That(ground.sharedMesh.isReadable, Is.True, "Collision mesh remains available for cooking and rebuilds");
-            var terrain = filters.Single(f => f.name == "S0 Mainland Land").sharedMesh;
-            Assert.That(terrain.normals.All(n => n.y > 0), Is.True, "Rendered terrain must face up");
-            Assert.That(ground.sharedMesh, Is.Not.SameAs(terrain), "Physics uses a separately tessellated mesh");
-            Assert.That(ground.sharedMesh.normals.All(n => n.y > 0), Is.True, "Collision terrain must face up");
-            AssertColliderEdges(ground.sharedMesh.vertices, ground.sharedMesh.triangles);
-            var dressing = filters.Single(f => f.name == "S0 Mainland Dressing").sharedMesh;
-            Assert.That(dressing.normals.Take(48 * 6).All(n => n.y > 0), Is.True, "Dirt path must face up");
+            var terrain = OpenMainland().GetComponent<Terrain>();
+            Assert.That(terrain.terrainData.heightmapResolution, Is.GreaterThanOrEqualTo(513));
+            Assert.That(terrain.materialTemplate.shader.name, Is.EqualTo("Universal Render Pipeline/Terrain/Lit"));
+            Assert.That(terrain.terrainData.terrainLayers.Length, Is.EqualTo(5));
+            Assert.That(terrain.drawInstanced, Is.True);
+            Assert.That(terrain.detailObjectDistance, Is.InRange(50, 90));
             Assert.That(RenderSettings.fog, Is.True);
-            Assert.That(RenderSettings.fogDensity, Is.InRange(0.002f, 0.005f));
-            Assert.That(Camera.main.farClipPlane, Is.GreaterThanOrEqualTo(1000f));
+            Assert.That(Camera.main.farClipPlane, Is.GreaterThanOrEqualTo(1000));
         }
 
         [TestCase(-4f)]
@@ -80,9 +58,9 @@ namespace EyesOnTheLight.Tests
         [TestCase(8f)]
         public void MainlandStaysBelowSandAtTheEdgeThenRisesInland(float z)
         {
-            var land = OpenMainland().GetComponentInChildren<MeshCollider>();
+            var land = OpenMainland().GetComponentInChildren<TerrainCollider>();
             float previousHeight = float.NegativeInfinity;
-            foreach (float x in new[] { -13.5f, -13.6f, -13.8f, -14.2f, -14.7f })
+            foreach (float x in new[] { -13.5f, -14f, -14.5f, -15f, -15.5f })
             {
                 Assert.That(land.Raycast(new Ray(new Vector3(x, 100, z), Vector3.down), out var hit, 200), Is.True);
                 if (x == -13.5f) Assert.That(hit.point.y, Is.LessThan(0.035f), "Keep the existing sand on top");
@@ -92,20 +70,20 @@ namespace EyesOnTheLight.Tests
             Assert.That(previousHeight, Is.GreaterThan(0.1f), "Land clearly rises out of the water");
         }
 
-        [TestCase(-14.2f, -4f)]
-        [TestCase(-14.2f, 2f)]
-        [TestCase(-14.2f, 8f)]
-        [TestCase(-8f, -8f)]
-        [TestCase(-8f, 12f)]
+        [TestCase(-15.5f, -4f)]
+        [TestCase(-15.5f, 2f)]
+        [TestCase(-15.5f, 8f)]
+        [TestCase(-8f, -10f)]
+        [TestCase(-8f, 14f)]
         public void JustInlandOfDrySandDownwardRayHitsMainlandInsteadOfWater(float x, float z)
         {
             var root = OpenMainland();
             var ray = new Ray(new Vector3(x, 100, z), Vector3.down);
-            var land = root.GetComponentInChildren<MeshCollider>();
+            var land = root.GetComponentInChildren<TerrainCollider>();
             Assert.That(land.Raycast(ray, out var hit, 200), Is.True);
             Assert.That(hit.point.y, Is.GreaterThan(0.035f));
             Assert.That(Physics.Raycast(ray, out var first, 200, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), Is.True);
-            Assert.That(first.collider.transform.root.name.StartsWith("Water ("), Is.False);
+            Assert.That(first.collider.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Water (")), Is.False);
             var walk = UnityEngine.Object.FindAnyObjectByType<ShoreWalkArea>();
             Assert.That(walk.TryGround(new Vector3(x, 0, z), out _), Is.False, "Mainland must not extend the walk area");
             Assert.That(walk.TryGround(walk.Clamp(new Vector3(x, 0, z)), out _), Is.True);
@@ -115,14 +93,14 @@ namespace EyesOnTheLight.Tests
         public void CoastConnectsBeachToFarHillsAndLandContinuesBehindPlayer()
         {
             var root = OpenMainland();
-            var land = root.GetComponentInChildren<MeshCollider>();
+            var land = root.GetComponentInChildren<TerrainCollider>();
             for (int z = -12; z <= 100; z += 2)
                 AssertLand(-18, z);
-            foreach (float x in new[] { -25f, -80f, -200f, -400f, -800f }) AssertLand(x, 2);
+            foreach (float x in new[] { -25f, -80f, -200f, -400f, -700f }) AssertLand(x, 2);
             foreach (var point in new[] { new Vector2(18, 70), new Vector2(21, 95), new Vector2(55, 82) })
                 AssertLand(point.x, point.y);
             // Keep the boat and front lake open.
-            Assert.That(land.Raycast(new Ray(new Vector3(3.5f, 100, 6.2f), Vector3.down), out _, 200), Is.False);
+            Assert.That(land.Raycast(new Ray(new Vector3(3.5f, 100, 6.2f), Vector3.down), out var waterHit, 200) && waterHit.point.y > 0.035f, Is.False);
 
             void AssertLand(float x, float z)
             {
@@ -135,7 +113,7 @@ namespace EyesOnTheLight.Tests
         public void MainlandStaysBelowExistingCrowdAndPrayerPaths()
         {
             var root = OpenMainland();
-            var land = root.GetComponentInChildren<MeshCollider>();
+            var land = root.GetComponentInChildren<TerrainCollider>();
             foreach (var motion in UnityEngine.Object.FindObjectsByType<ShorePathMotion>())
                 foreach (var point in motion.path)
                 {
@@ -145,17 +123,16 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void RebuildingMainlandIsDeterministicAndKeepsOriginalSand()
+        public void ReopeningMainlandKeepsTerrainGuidAndOriginalSand()
         {
             var root = OpenMainland();
-            var before = root.GetComponentsInChildren<MeshFilter>().Select(f => f.sharedMesh.vertices).ToArray();
+            var before = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(root.GetComponent<Terrain>().terrainData));
             var sand = UnityEngine.Object.FindAnyObjectByType<ShoreWalkArea>().sand.sharedMesh;
             var sandVertices = sand.vertices;
             var sandTriangles = sand.triangles;
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
             root = OpenMainland();
-            var after = root.GetComponentsInChildren<MeshFilter>();
-            for (int i = 0; i < before.Length; i++) Assert.That(after[i].sharedMesh.vertices, Is.EqualTo(before[i]));
+            Assert.That(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(root.GetComponent<Terrain>().terrainData)), Is.EqualTo(before));
             sand = UnityEngine.Object.FindAnyObjectByType<ShoreWalkArea>().sand.sharedMesh;
             Assert.That(sand.vertices, Is.EqualTo(sandVertices));
             Assert.That(sand.triangles, Is.EqualTo(sandTriangles));
@@ -243,44 +220,15 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void EverySavedBoundaryStoneHasMainlandDirectlyBeneathItsWholeFootprint()
+        public void SavedMossMoundsHaveTerrainUnderTheirAnchors()
         {
-            var root = OpenMainland(); // Reopen saved assets and sync before querying native physics.
-            var land = root.GetComponentInChildren<MeshCollider>();
-            var sand = UnityEngine.Object.FindAnyObjectByType<ShoreWalkArea>().sand.sharedMesh;
-            var type = typeof(SceneBuilder).GetNestedType("MainlandMesh", BindingFlags.NonPublic);
-            var data = Activator.CreateInstance(type, true);
-            Func<Vector3, Vector3?> surface = p => land.Raycast(
-                new Ray(new Vector3(p.x, 150, p.z), Vector3.down), out var hit, 300)
-                ? new Vector3(p.x, hit.point.y + 0.035f, p.z) : (Vector3?)null;
-            // Recover the stone section's length without assuming a fixed scatter count.
-            typeof(SceneBuilder).GetMethod("InlandBoundaryStones", BindingFlags.Static | BindingFlags.NonPublic)
-                .Invoke(null, new object[] { sand, data, surface });
-            var expected = (List<Vector3>)type.GetField("vertices").GetValue(data);
-            const int verticesPerStone = 28 * 3;
-            Assert.That(expected.Count % verticesPerStone, Is.Zero);
-            Assert.That(expected.Count / verticesPerStone, Is.GreaterThan(20), "Keep a visible inland border");
-            var dressing = root.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "S0 Mainland Dressing");
-            // The combined mesh starts with 48 path quads, followed by the boundary stones.
-            var saved = dressing.sharedMesh.vertices.Skip(48 * 6).Take(expected.Count)
-                .Select(dressing.transform.TransformPoint).ToArray();
-            Assert.That(saved.Select(p => new Vector2(p.x, p.z)),
-                Is.EqualTo(expected.Select(p => new Vector2(p.x, p.z))));
-            Assert.That(surface(new Vector3(-10.86f, 0, -6.16f)), Is.Null, "Original lakeward candidate has no mainland");
-            for (int i = 0; i < saved.Length; i += verticesPerStone)
-            {
-                var stone = saved.Skip(i).Take(verticesPerStone).ToArray();
-                AssertLand(stone.Aggregate(Vector3.zero, (sum, p) => sum + p) / verticesPerStone);
-                foreach (var point in stone) AssertLand(point);
-                for (int v = 0; v < stone.Length; v += 3)
-                    AssertLand((stone[v] + stone[v + 1] + stone[v + 2]) / 3);
-            }
-
-            void AssertLand(Vector3 point)
-            {
-                Assert.That(land.Raycast(new Ray(new Vector3(point.x, 150, point.z), Vector3.down), out _, 300),
-                    Is.True, "Boundary stone over water at " + point);
-            }
+            var land = OpenMainland().GetComponent<TerrainCollider>();
+            var rocks = GameObject.Find("S0 Background").transform.Cast<Transform>()
+                .Where(t => t.name.StartsWith("Rock_") || t.name.StartsWith("Stone_")).ToArray();
+            Assert.That(rocks.Length, Is.GreaterThan(15));
+            foreach (var rock in rocks)
+                Assert.That(land.Raycast(new Ray(rock.position + Vector3.up * 100, Vector3.down), out _, 200),
+                    Is.True, rock.name + " has no terrain beneath its anchor");
         }
 
         [TestCase(false)]
@@ -311,7 +259,7 @@ namespace EyesOnTheLight.Tests
         [TestCase(-13f, 10f, 0f, 1f)]
         public void MainlandSandSeamHasNoVerticalStep(float x, float z, float outX, float outZ)
         {
-            var land = OpenMainland().GetComponentInChildren<MeshCollider>();
+            var land = OpenMainland().GetComponentInChildren<TerrainCollider>();
             var edge = new Vector3(x, 0, z); var outward = new Vector3(outX, 0, outZ);
             float before = Height(-0.02f), after = Height(0.02f);
             Assert.That(Mathf.Abs(after - before), Is.LessThan(0.025f), "Continuous shallow terrain across the former curb");

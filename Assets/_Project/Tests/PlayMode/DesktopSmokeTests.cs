@@ -207,6 +207,40 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(30000)]
+        public IEnumerator StandingDisciplesKeepBoatFacingPoseWhenPlayerHeadMovesNearby()
+        {
+            yield return LoadShore(false);
+            var shore = Object.FindAnyObjectByType<ShoreSceneController>();
+            var disciples = Object.FindObjectsByType<ShoreDisciple>();
+            Assert.That(disciples, Has.Length.EqualTo(2));
+            Vector3 headStart = shore.head.position;
+            try
+            {
+                foreach (bool explore in new[] { false, true })
+                {
+                    if (explore) BeginExploring(shore);
+                    foreach (var disciple in disciples)
+                    {
+                        Quaternion pose = disciple.transform.rotation;
+                        foreach (var direction in new[] { Vector3.back, Vector3.right, Vector3.forward })
+                        {
+                            Vector3 nearbyHead = disciple.transform.position + direction * 1.5f + Vector3.up * 1.7f;
+                            shore.head.position = nearbyHead;
+                            for (int frame = 0; frame < 4; frame++)
+                            {
+                                yield return null;
+                                Assert.That(Quaternion.Angle(disciple.transform.rotation, pose), Is.LessThan(0.01f),
+                                    disciple.name + " must not track the nearby player head");
+                            }
+                        }
+                    }
+                }
+            }
+            finally { shore.head.position = headStart; }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest, Timeout(30000)]
         public IEnumerator AllShorePropsStayWithinFiveCentimetresForTwentyPhysicsSeconds()
         {
             yield return LoadShore(false);

@@ -99,6 +99,10 @@ namespace EyesOnTheLight.EditorTools
                 Save("S0_quest.png", new Vector3(3.5f, 4.8f, -4.5f), new Vector3(1.3f, 0.6f, 4.2f), 65f);
                 Save("S0_overview.png", new Vector3(-5f, 22f, -12f), new Vector3(-5f, 0, 2f), 60f);
                 Save("S0_inland.png", new Vector3(-6f, 2.1f, 3f), new Vector3(-52f, 6f, -17f), 70f);
+                var gardenTerrain = Object.FindAnyObjectByType<Terrain>();
+                Vector3 garden = new Vector3(-38, 0, -18);
+                garden.y = gardenTerrain.SampleHeight(garden) + gardenTerrain.transform.position.y + 1.7f;
+                Save("S0_garden.png", garden, new Vector3(-5, 1.7f, 3), 70f);
                 Save("S0_bay.png", new Vector3(32f, 62f, -56f), new Vector3(-28f, 1f, 38f), 70f);
                 // Departure endpoint from ShoreSceneController.Sunset; the PlayMode regression
                 // exercises that coroutine. Clone sky materials so captures never alter assets.
@@ -186,6 +190,10 @@ namespace EyesOnTheLight.EditorTools
                     .Single(t => t.name == "Jesus Light Target");
                 light.gameObject.SetActive(true);
                 light.GetComponent<Boat.BoatLightReveal>()?.Apply(1f, 1f);
+                // Frame the arrived light relative to the boat's saved start, not world zero.
+                var boat = Object.FindAnyObjectByType<Boat.BoatTravel>();
+                if (boat != null) light.position = boat.transform.position + Vector3.up * 1.7f
+                    + boat.StartForward * Boat.LightRevealModel.StopDistance;
                 story.PlaySequence(new[] { "S1_33" });
                 story.Dialogue.Advance();
                 story.Dialogue.RefreshPresentation();
@@ -218,9 +226,8 @@ namespace EyesOnTheLight.EditorTools
             void Save(string name, Camera playerCamera)
             {
                 Canvas.ForceUpdateCanvases();
-                VerifyStoryText(playerCamera, name);
                 Texture2D texture = null;
-                try { texture = Capture(playerCamera); File.WriteAllBytes(Path.Combine(dir, name), texture.EncodeToPNG()); }
+                try { texture = Capture(playerCamera, name); File.WriteAllBytes(Path.Combine(dir, name), texture.EncodeToPNG()); }
                 finally { if (texture != null) Object.DestroyImmediate(texture); }
             }
         }
@@ -265,6 +272,7 @@ namespace EyesOnTheLight.EditorTools
         public static void VerifyStoryLayout(Camera camera, string snapshot)
         {
             var roots = camera.gameObject.scene.GetRootGameObjects();
+            var faith = roots.SelectMany(root => root.GetComponentsInChildren<FaithGaugeHud>()).FirstOrDefault();
             var target = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
                 .FirstOrDefault(t => t.name == "Jesus Light Target");
             Vector3 point = target != null ? camera.WorldToViewportPoint(target.position) : Vector3.zero;
@@ -281,6 +289,13 @@ namespace EyesOnTheLight.EditorTools
                     throw new InvalidOperationException("Story panel covers the light target: " + snapshot + "/" + canvas.name);
                 if (canvas.name == "Wrist Quests" || canvas.name == "Desktop Quests") continue;
                 float maxWidth = canvas.name == "Hint Card" ? 640f : canvas.name == "Bark" ? 700f : 760f;
+                if (canvas.name == "Hint Card" && faith != null)
+                {
+                    maxWidth = Width * 0.83f; // S2 can reflow above the faith HUD without shrinking text.
+                    if (faith.IsVisible && rect.yMin <= faith.ViewportBounds(camera).yMax)
+                        throw new InvalidOperationException("S2 hint must be above the faith gauge: " + snapshot);
+                    Debug.Log($"SNAPSHOT_HINT_LAYOUT {snapshot} mode={faith.HudCanvas.renderMode} gaugeTop={faith.ViewportBounds(camera).yMax:F6} bottom={rect.yMin:F6} height={rect.height:F6} width={rect.width:F6}");
+                }
                 float maxHeight = canvas.name == "Bark" ? 90f : 200f;
                 if (rect.width * Width > maxWidth || rect.height * Height > maxHeight)
                     throw new InvalidOperationException("Story panel exceeds compact bounds: " + snapshot + "/" + canvas.name);
@@ -291,7 +306,7 @@ namespace EyesOnTheLight.EditorTools
                     throw new InvalidOperationException("Dialogue must have a 24 px viewport margin: " + snapshot);
                 float bottom = ViewportElevation(camera, rect.yMin);
                 float top = ViewportElevation(camera, rect.yMax);
-                if (canvas.name == "Hint Card" && bottom < 13.9f)
+                if (canvas.name == "Hint Card" && faith == null && bottom < 13.9f)
                     throw new InvalidOperationException("Hint bottom is below +14 degrees: " + snapshot);
                 if (canvas.name == "Bark" && top > -17.9f)
                     throw new InvalidOperationException("Bark top is above -18 degrees: " + snapshot);
@@ -335,6 +350,8 @@ namespace EyesOnTheLight.EditorTools
                 beacon.ApplyForCamera(camera);
             foreach (var splash in roots.SelectMany(root => root.GetComponentsInChildren<SplashBurst>()))
                 splash.ShowPeak();
+            foreach (var wave in roots.SelectMany(root => root.GetComponentsInChildren<EyesOnTheLight.Scenery.StormWave>()))
+                wave.ApplySurface();
             var lightning = roots.SelectMany(root => root.GetComponentsInChildren<StormLightning>()).FirstOrDefault();
             if (lightning != null)
             {
@@ -346,7 +363,7 @@ namespace EyesOnTheLight.EditorTools
         }
 
         // The caller owns the returned texture. Restore the camera and flash even if rendering fails.
-        public static Texture2D Capture(Camera camera)
+        public static Texture2D Capture(Camera camera, string storySnapshot = null)
         {
             var rt = new RenderTexture(Width, Height, 24);
             Texture2D tex = null;
@@ -354,11 +371,22 @@ namespace EyesOnTheLight.EditorTools
             RenderTexture previousTarget = camera.targetTexture;
             float previousAspect = camera.aspect;
             StormLightning lightning = null;
+            var faith = camera.gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<FaithGaugeHud>())
+                .Select(hud => (hud, mode: hud.HudCanvas.renderMode, eye: hud.HudCanvas.worldCamera,
+                    distance: hud.HudCanvas.planeDistance)).ToArray();
             try
             {
                 camera.targetTexture = rt;
                 camera.aspect = Width / (float)Height;
                 lightning = PrepareForCapture(camera);
+                foreach (var state in faith) state.hud.PrepareForCapture(camera);
+                Canvas.ForceUpdateCanvases();
+                foreach (var hint in camera.gameObject.scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<HintCard>()))
+                    if (hint.IsShowing) hint.RefreshPresentation();
+                Canvas.ForceUpdateCanvases();
+                if (storySnapshot != null) VerifyStoryText(camera, storySnapshot);
                 camera.Render(); // warm up post-processing history
                 camera.Render();
                 RenderTexture.active = rt;
@@ -374,8 +402,16 @@ namespace EyesOnTheLight.EditorTools
             }
             finally
             {
+                foreach (var state in faith)
+                {
+                    state.hud.SetPresentationMode(state.mode != RenderMode.WorldSpace, true);
+                    state.hud.HudCanvas.renderMode = state.mode;
+                    state.hud.HudCanvas.worldCamera = state.eye;
+                    state.hud.HudCanvas.planeDistance = state.distance;
+                }
                 camera.targetTexture = previousTarget;
                 camera.aspect = previousAspect;
+                Canvas.ForceUpdateCanvases();
                 RenderTexture.active = previous;
                 rt.Release();
                 Object.DestroyImmediate(rt);
@@ -461,9 +497,9 @@ namespace EyesOnTheLight.EditorTools
             var ctx = spawner.player;
             (ObstacleType type, ObstacleSide side, Vector3 position)[] lineup =
             {
-                (ObstacleType.WaveWall, ObstacleSide.Front, new Vector3(1f, 0f, 24f)),
+                (ObstacleType.WaveWall, ObstacleSide.Front, new Vector3(2f, 0f, 18f)),
                 (ObstacleType.FloatingDebris, ObstacleSide.Front, new Vector3(-2.2f, 0f, 9f)),
-                (ObstacleType.SideWave, ObstacleSide.Left, new Vector3(-5.5f, 0f, 7f)),
+                (ObstacleType.SideWave, ObstacleSide.Left, new Vector3(-3f, 0f, 10f)),
                 (ObstacleType.Lightning, ObstacleSide.Front, new Vector3(3.2f, 0.03f, 11f)),
                 (ObstacleType.FlyingDebris, ObstacleSide.Right, new Vector3(1.6f, 1.9f, 4.5f)),
             };
@@ -474,14 +510,23 @@ namespace EyesOnTheLight.EditorTools
                 if (obstacle.visualCue != null) obstacle.visualCue.SetActive(type == ObstacleType.Lightning);
                 if (obstacle.activeVisual != null) obstacle.activeVisual.SetActive(true);
             }
-            var rt = new RenderTexture(1280, 720, 24);
-            cam.targetTexture = rt; cam.Render(); cam.Render(); RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir, "S2_obstacles.png"), tex.EncodeToPNG());
-            cam.targetTexture = null; RenderTexture.active = null;
-            Object.DestroyImmediate(tex);
-            rt.Release();
+            // An oblique review angle shows the curl profile as well as the duck opening.
+            cam.transform.position = new Vector3(8f, 3.2f, -3f);
+            cam.transform.LookAt(new Vector3(0f, 1.5f, 13f));
+            Texture2D tex = null;
+            try { tex = Capture(cam); File.WriteAllBytes(Path.Combine(dir, "S2_obstacles.png"), tex.EncodeToPNG()); }
+            finally { if (tex != null) Object.DestroyImmediate(tex); }
+            Review("S2_wave-wall-profile.png", new Vector3(13f, 3.8f, 11f), new Vector3(2f,2f,19f));
+            Review("S2_side-wave-profile.png", new Vector3(1f, 2.8f, 5f), new Vector3(-3f,1f,10f));
+
+            void Review(string name, Vector3 from, Vector3 target)
+            {
+                cam.transform.position=from;
+                cam.transform.LookAt(target);
+                Texture2D review=null;
+                try { review=Capture(cam); File.WriteAllBytes(Path.Combine(dir,name),review.EncodeToPNG()); }
+                finally { if(review!=null) Object.DestroyImmediate(review); }
+            }
         }
 
         static void CloseUp(string dir)
@@ -493,13 +538,13 @@ namespace EyesOnTheLight.EditorTools
             var cam = go.AddComponent<Camera>();
             go.transform.position = target.transform.position + new Vector3(0, 0, -6);
             go.transform.LookAt(target.transform);
-            var rt = new RenderTexture(1280, 720, 24);
-            cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-            File.WriteAllBytes(Path.Combine(dir, "S2_closeup.png"), tex.EncodeToPNG());
-            cam.targetTexture = null; RenderTexture.active = null;
-            Object.DestroyImmediate(go);
+            Texture2D tex = null;
+            try { tex = Capture(cam); File.WriteAllBytes(Path.Combine(dir, "S2_closeup.png"), tex.EncodeToPNG()); }
+            finally
+            {
+                if (tex != null) Object.DestroyImmediate(tex);
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

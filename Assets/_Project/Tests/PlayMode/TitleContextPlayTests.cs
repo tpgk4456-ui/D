@@ -164,32 +164,30 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(20000)]
-        public IEnumerator BalancePromptFollowsMissionPauseAndCompletion()
+        public IEnumerator RowingPromptFollowsDialoguePauseGoalAndReveal()
         {
             yield return Load(SceneNames.S1_Boat);
-            var balance = Object.FindAnyObjectByType<BalanceController>();
             var prompt = Object.FindAnyObjectByType<InteractionPrompt>();
             var boat = Object.FindAnyObjectByType<BoatStoryController>();
             Assert.That(prompt, Is.Not.Null);
-            EyesOnTheLight.Story.StoryDirector.Instance.Dialogue.Skip();
-            boat.progress.Model.Paused = false;
+            prompt.RefreshPresentation();
+            Assert.That(prompt.IsShowing, Is.False, "Opening dialogue hides contextual controls");
+            boat.Story.Dialogue.Skip();
+            boat.Story.CompleteHint("T1"); boat.Story.Hints.Tick(1f);
             prompt.RefreshPresentation();
             Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_row"));
-            balance.Step(38.1f);
-            // Let the first tutorial card clear so the contextual cue has room.
-            boat.Story.CompleteHint("T1b");
-            prompt.RefreshPresentation();
-            Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_balance"));
-            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_qe"));
+            Assert.That(prompt.CurrentControlKey, Is.EqualTo("control_r"));
             Assert.That(prompt.IsShowing, Is.True);
             boat.progress.Model.Paused = true;
             prompt.RefreshPresentation();
             Assert.That(prompt.IsShowing, Is.False);
             boat.progress.Model.Paused = false;
-            for (int i = 0; i < 1000 && !balance.Model.Completed; i++)
-                balance.Model.Tick(0.02f, balance.Model.DisturbanceDegrees / 12f);
+            for (int i = 0; i < 2500 && !boat.progress.Model.HasReachedGoal; i++) boat.progress.Step(0.02f, 1f);
             prompt.RefreshPresentation();
-            Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_balance"));
+            Assert.That(prompt.IsShowing, Is.False, "Goal removes the rowing prompt before reveal starts");
+            boat.storm.Step(0.02f);
+            prompt.RefreshPresentation();
+            Assert.That(prompt.IsShowing, Is.False, "Approaching light pauses rowing");
         }
     }
 }

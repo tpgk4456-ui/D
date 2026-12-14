@@ -5,6 +5,8 @@ namespace EyesOnTheLight.Flow
     /// <summary>Quick spray growth, falling fade, then a quiet interval. No material instances.</summary>
     public sealed class SplashBurst : MonoBehaviour
     {
+        // Optional S1 speed gain. Other scenes retain their authored weather-only bursts.
+        public Boat.BoatProgress progress;
         public float period = 3.2f;
         public float growDuration = 0.22f;
         public float fadeDuration = 0.9f;
@@ -45,7 +47,8 @@ namespace EyesOnTheLight.Flow
         {
             if (dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
             Configure();
-            elapsed = Mathf.Repeat(elapsed + dt, Mathf.Max(period, growDuration + fadeDuration + 0.1f));
+            if (progress == null || (!progress.Model.Paused && progress.Speed > 0f))
+                elapsed = Mathf.Repeat(elapsed + dt, Mathf.Max(period, growDuration + fadeDuration + 0.1f));
             Sample(elapsed);
         }
 
@@ -72,6 +75,8 @@ namespace EyesOnTheLight.Flow
                 opacity = (1f - t) * (1f - t);
             }
             else { size = 0.4f; height = 0f; opacity = 0f; }
+            if (progress != null) opacity *= progress.Model.Paused ? 0f
+                : Mathf.Clamp01(progress.Speed / Boat.BoatSpeedEffects.FullEffectSpeed);
             transform.localPosition = restPosition + Vector3.up * height;
             transform.localScale = restScale * size;
             for (int i = 0; i < renderers.Length; i++)

@@ -110,6 +110,39 @@ namespace EyesOnTheLight.Tests
 
         [TestCase(Language.English)]
         [TestCase(Language.Korean)]
+        public void RowingHintSwitchesFullInstructionsWithInputMode(Language language)
+        {
+            Language previous = Localization.Current;
+            bool previousDesktop = DesktopMode.IsActive;
+            var root = new GameObject("Rowing hint mode test");
+            try
+            {
+                Localization.SetLanguage(language, false);
+                var hints = root.AddComponent<HintCard>();
+                var data = DialogueDatabase.Load("S1");
+                hints.Configure(data);
+                typeof(DesktopMode).GetProperty(nameof(DesktopMode.IsActive)).SetValue(null, false);
+                hints.Show("T1");
+                var label = root.GetComponentsInChildren<Text>(true).Single(t => t.name == "Hint");
+                Assert.That(label.text, Is.EqualTo(data.GetHint("T1").Text));
+                typeof(DesktopMode).GetProperty(nameof(DesktopMode.IsActive)).SetValue(null, true);
+                hints.Tick(0f);
+                Assert.That(label.text, Is.EqualTo(data.GetHint("T1").Desktop));
+                Assert.That(root.GetComponentsInChildren<Text>(true).Single(t => t.name == "Desktop Keys").gameObject.activeSelf, Is.False);
+                typeof(DesktopMode).GetProperty(nameof(DesktopMode.IsActive)).SetValue(null, false);
+                hints.Tick(0f);
+                Assert.That(label.text, Is.EqualTo(data.GetHint("T1").Text));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Localization.SetLanguage(previous, false);
+                typeof(DesktopMode).GetProperty(nameof(DesktopMode.IsActive)).SetValue(null, previousDesktop);
+            }
+        }
+
+        [TestCase(Language.English)]
+        [TestCase(Language.Korean)]
         public void EveryTranslationFitsCompactPagesWithoutLosingText(Language language) =>
             CheckTranslations(language, DesktopMode.IsActive, hintsOnly: false);
 
@@ -190,11 +223,12 @@ namespace EyesOnTheLight.Tests
                         hints.RefreshPresentation();
                         Assert.That(hints.PageCount, Is.EqualTo(1), hint.Id);
                         var label = root.GetComponentsInChildren<Text>().Single(t => t.name == "Hint");
-                        Assert.That(label.text, Is.EqualTo(hint.Text), hint.Id);
+                        string expected = hint.Id == "T1" && desktop ? hint.Desktop : hint.Text;
+                        Assert.That(label.text, Is.EqualTo(expected), hint.Id);
                         CheckLabels(root, hint.Id);
                         SceneSnapshot.VerifyStoryText(camera, hint.Id);
                         hints.Tick(1000);
-                        Assert.That(label.text, Is.EqualTo(hint.Text), "Hint must never auto-page: " + hint.Id);
+                        Assert.That(label.text, Is.EqualTo(expected), "Hint must never auto-page: " + hint.Id);
                         Assert.That(hints.PageIndex, Is.Zero, hint.Id);
                     }
                     hints.State.Clear(); hints.gameObject.SetActive(false); hints.gameObject.SetActive(true);

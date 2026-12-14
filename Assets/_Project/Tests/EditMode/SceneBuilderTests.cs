@@ -29,13 +29,13 @@ namespace EyesOnTheLight.Tests
         private SceneSetup[] previousScenes;
 
         [OneTimeSetUp]
-        public void BuildScenes()
+        public void OpenSavedScenes()
         {
             previousScenes = EditorSceneManager.GetSceneManagerSetup();
             // Importing scripts here would invalidate the test runner through a domain reload.
-            // Orchestrator runs BuildAll.Run (and its requested rerun) before starting EditMode tests.
+            // Saved scenes are opened without saving; tests must preserve hand edits.
             XriSamples.RequireImported();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
         }
 
         [OneTimeTearDown]
@@ -73,29 +73,26 @@ namespace EyesOnTheLight.Tests
             Assert.That(weather.stormOnStart, Is.EqualTo(index == 1 || index == 2));
             if (weather.stormOnStart) Assert.That(weather.rain, Is.Not.Null);
             Assert.That(All<Volume>().Any(v => v.isGlobal && v.weight == 1f && v.sharedProfile != null), Is.True);
-            // 360 sky: the Blender equirectangular render as a panoramic skybox, or the gradient sphere fallback.
+            // S0 uses the package sky, S1/S2 share one storm asset, S3 uses its dawn copy.
             var skybox = RenderSettings.skybox;
-            if (skybox != null)
-            {
-                Assert.That(AssetDatabase.Contains(skybox), Is.True);
-                Assert.That(skybox.shader.name, Is.EqualTo("Skybox/Panoramic"));
-                Assert.That(skybox.GetTexture("_MainTex"), Is.InstanceOf<Texture2D>());
-                Assert.That(AssetDatabase.Contains(skybox.GetTexture("_MainTex")), Is.True);
-            }
-            else
-            {
-                var sky = All<MeshRenderer>().Single(r => r.name.StartsWith("360 Sky"));
-                Assert.That(AssetDatabase.Contains(sky.sharedMaterial), Is.True);
-                Assert.That(sky.sharedMaterial.GetInt("_Cull"), Is.EqualTo((int)CullMode.Off));
-                Assert.That(sky.sharedMaterial.GetTexture("_BaseMap"), Is.InstanceOf<Texture2D>());
-            }
-            // Water is a Blender model with the shared vertex-colour material.
-            var water = All<MeshRenderer>().Where(r => r.transform.root.name.StartsWith("Water (")).ToArray();
+            var packageSky = AssetDatabase.LoadAssetAtPath<Material>(
+                "Assets/Idyllic Fantasy Nature/Materials/Skybox/Skybox.mat");
+            Assert.That(packageSky, Is.Not.Null);
+            Assert.That(skybox, Is.Not.Null);
+            Assert.That(skybox, Is.SameAs(index == 0 ? packageSky : AssetDatabase.LoadAssetAtPath<Material>(
+                SceneBuilder.GeneratedFolder + "/Idyllic/" + (index == 3 ? "S3 Idyllic Dawn Skybox.mat" : "S1 Idyllic Storm Skybox.mat"))));
+            Assert.That(AssetDatabase.Contains(skybox), Is.True);
+            Assert.That(skybox.shader, Is.SameAs(packageSky.shader));
+            Assert.That(skybox.GetTexture("_Tex"), Is.Not.Null);
+            Assert.That(skybox.GetTexture("_Tex"), Is.SameAs(packageSky.GetTexture("_Tex")));
+            // S0 uses the smooth Idyllic lake; the other scenes retain their imported sampling surfaces.
+            var water = All<MeshRenderer>().Where(r => r.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Water ("))).ToArray();
             Assert.That(water, Is.Not.Empty);
-            // S1 clips the lake inside the rolling hull with a masked variant of the same vertex-colour look.
-            string waterShader = index == 1 ? "EyesOnTheLight/BoatMaskedWater" : "EyesOnTheLight/VertexColorLowPoly";
+            string waterShader = index == 0 ? AssetDatabase.LoadAssetAtPath<GameObject>(SceneBuilder.IdyllicWaterPrefabPath)
+                .GetComponent<MeshRenderer>().sharedMaterial.shader.name : "EyesOnTheLight/VertexColorLowPoly";
             Assert.That(water.All(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == waterShader
                 && AssetDatabase.Contains(r.sharedMaterial)), Is.True);
+            Assert.That(water.All(r => r.enabled == (index == 0 || index == 3)), Is.True);
             Assert.That(All<EditorOnlySimulator>(), Has.Length.EqualTo(1));
             Assert.That(All<SceneFlow>().Length, Is.EqualTo(index == 0 ? 1 : 0));
         }
@@ -209,27 +206,29 @@ namespace EyesOnTheLight.Tests
             var boatStory = One<BoatStoryController>();
             Assert.That(boatStory.head, Is.SameAs(origin.Camera.transform));
             Assert.That(boatStory.progress, Is.SameAs(One<BoatProgress>()));
-            Assert.That(boatStory.boom, Is.SameAs(One<SwingingBoom>()));
             Assert.That(boatStory.storm, Is.SameAs(One<StormEvents>()));
             Assert.That(origin.transform.parent.GetComponent<BoatRocker>(), Is.Not.Null);
             Assert.That(All<DiscipleRower>().Length, Is.EqualTo(2));
             Assert.That(All<Oar>().Length, Is.EqualTo(2));
             foreach (var oar in All<Oar>())
             {
-                Assert.That(oar.boatProgress, Is.Not.Null);
-                Assert.That(oar.boat, Is.Not.Null);
-                Assert.That(oar.trackingSpace, Is.Not.Null);
-                Assert.That(oar.GetComponent<XRGrabInteractable>(), Is.Not.Null);
+                Assert.That(oar.rowing, Is.SameAs(One<SwingRowing>()));
+                Assert.That(oar.GetComponent<XRGrabInteractable>(), Is.Null);
+                Assert.That(oar.GetComponent<Rigidbody>(), Is.Null);
+                Assert.That(oar.GetComponentsInChildren<Collider>(), Is.Empty);
             }
-            var boom = One<SwingingBoom>();
-            Assert.That(boom.pivot, Is.Not.Null);
-            Assert.That(boom.pose, Is.Not.Null);
-            Assert.That(boom.boatProgress, Is.Not.Null);
+            var rowing = One<SwingRowing>();
+            Assert.That(rowing.progress, Is.SameAs(boatStory.progress));
+            Assert.That(boatStory.progress.rowing, Is.SameAs(rowing));
+            Assert.That(rowing.trackingSpace, Is.SameAs(origin.CameraFloorOffsetObject.transform));
+            Assert.That(rowing.leftHand, Is.Not.Null);
+            Assert.That(rowing.rightHand, Is.Not.Null);
+            Assert.That(All<DiscipleRower>().All(r => r.rowing == rowing), Is.True);
             Assert.That(new SerializedObject(One<StormEvents>()).FindProperty("lightInteractable").objectReferenceValue, Is.Not.Null);
         }
 
         [Test]
-        public void ShoreHasTwoGroundedStandingDisciplesBesideBoatInStartView()
+        public void ShoreHasTwoGroundedStandingDisciplesFacingBoatAwayFromPlayerInStartView()
         {
             RequireModels("Disciple_Standing_B", "Disciple_Standing_D");
             Open(0);
@@ -248,7 +247,11 @@ namespace EyesOnTheLight.Tests
                 Assert.That(screen.y, Is.InRange(0f, 1f));
                 Vector3 towardPlayer = camera.transform.position - disciple.position;
                 towardPlayer.y = 0f;
-                Assert.That(Vector3.Dot(-disciple.forward, towardPlayer.normalized), Is.GreaterThan(0.95f));
+                Vector3 face = Vector3.ProjectOnPlane(-disciple.forward, Vector3.up).normalized;
+                Assert.That(Vector3.Dot(face, towardPlayer.normalized), Is.LessThan(0f), disciple.name);
+                Vector3 towardBow = Vector3.ProjectOnPlane(One<ShoreSceneController>().bow.position - disciple.position, Vector3.up);
+                Assert.That(Vector3.Dot(face, towardBow.normalized), Is.GreaterThan(0.99f), disciple.name);
+                Assert.That(disciple.GetComponent<ShoreDisciple>(), Is.Not.Null);
             }
             var shore = All<Transform>().Single(t => t.name == "Lakeshore");
             var shared = AssetDatabase.LoadAssetAtPath<Material>(SceneBuilder.GeneratedFolder + "/LowPoly Vertex Color.mat");
@@ -387,11 +390,7 @@ namespace EyesOnTheLight.Tests
                     Assert.That(rower.transform.Find("Body"), Is.Not.Null);
                     Assert.That(rower.leftArm, Is.SameAs(rower.transform.Find("Arms")));
                 }
-                var boom = One<SwingingBoom>();
-                Vector3 localHead = boom.transform.InverseTransformPoint(camera.transform.position);
-                var trigger = boom.GetComponent<BoxCollider>();
-                Assert.That(localHead.z, Is.InRange(trigger.center.z - trigger.size.z / 2f,
-                    trigger.center.z + trigger.size.z / 2f), "Boom must still reach the stern player");
+                Assert.That(All<Transform>().Any(t => t.name == "SwingingBoom Pivot"), Is.False);
             }
             finally { camera.aspect = aspect; }
         }
@@ -504,6 +503,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(splash.GetComponentsInChildren<Collider>(true), Is.Empty);
             var burst = splash.GetComponent<SplashBurst>();
             Assert.That(burst, Is.Not.Null);
+            Assert.That(burst.progress, Is.SameAs(One<BoatProgress>()));
             Assert.That(burst.period, Is.InRange(2.5f, 4f));
             Assert.That(burst.growDuration + burst.fadeDuration, Is.LessThan(burst.period));
             Assert.That(splash.GetComponent<DecorativeMotion>(), Is.Null);
@@ -643,6 +643,12 @@ namespace EyesOnTheLight.Tests
             Assert.That(renderer.receiveShadows, Is.False);
             var material = renderer.sharedMaterial;
             Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/UnfoggedAdditive"));
+            Assert.That(material.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.Always),
+                "Only the reflection overlays storm crests; other beacon glow retains depth testing");
+            Assert.That(target.Find("Cream Light Column").GetComponent<Renderer>()
+                .sharedMaterial.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.LessEqual));
+            Assert.That(target.Find("Soft Cream Halo").GetComponent<Renderer>()
+                .sharedMaterial.GetFloat("_ZTest"), Is.EqualTo((float)CompareFunction.LessEqual));
             Assert.That(material.GetFloat("_ZWrite"), Is.Zero);
             Assert.That(material.GetFloat("_SrcBlend"), Is.EqualTo((float)BlendMode.SrcAlpha));
             Assert.That(material.GetFloat("_DstBlend"), Is.EqualTo((float)BlendMode.One));
@@ -787,12 +793,12 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void RebuildKeepsGeneratedAssetGuidsAndSceneOrder()
+        public void ReopeningKeepsAssetGuidsAndSceneOrder()
         {
             var paths = AssetDatabase.FindAssets("", new[] { SceneBuilder.GeneratedFolder, SceneBuilder.SceneFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => !AssetDatabase.IsValidFolder(p)).OrderBy(p => p).ToArray();
             var guids = paths.Select(AssetDatabase.AssetPathToGUID).ToArray();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
             Assert.That(paths.Select(AssetDatabase.AssetPathToGUID), Is.EqualTo(guids));
             Assert.That(EditorBuildSettings.scenes.Select(s => s.path), Is.EqualTo(SceneBuilder.ScenePaths));
             var rebuiltPaths = AssetDatabase.FindAssets("", new[] { SceneBuilder.GeneratedFolder, SceneBuilder.SceneFolder })
@@ -829,77 +835,103 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void BuiltBoatHasBalanceGaugeSprayHandBlockersBarrelAndCreak()
-        {
-            Open(1);
-            var barrel = One<RollingBarrel>();
-            Assert.That(barrel.progress, Is.SameAs(One<BoatProgress>()));
-            Assert.That(barrel.rocker, Is.Not.Null);
-            Assert.That(barrel.rollingAudio.clip.name, Is.EqualTo("barrel_roll"));
-            Assert.That(barrel.rollingAudio.spatialBlend, Is.EqualTo(1f));
-            Assert.That(barrel.indicator, Is.Not.Null);
-            Assert.That(All<HandDeflector>().Length, Is.EqualTo(2));
-            Assert.That(All<BarrelContact>().Length, Is.EqualTo(1));
-            Assert.That(One<SwingingBoom>().creak.clip.name, Is.EqualTo("boom_creak"));
-            var balance = One<BalanceController>();
-            Assert.That(balance.progress, Is.SameAs(barrel.progress));
-            Assert.That(balance.rocker, Is.SameAs(barrel.rocker));
-            Assert.That(barrel.balance, Is.SameAs(balance));
-            Assert.That(balance.gauge, Is.Not.Null);
-            Assert.That(balance.safeZone, Is.Not.Null);
-            Assert.That(balance.splash, Is.Not.Null);
-            Assert.That(balance.rocker.stableRig, Is.SameAs(One<XROrigin>().transform));
-            Assert.That(All<Transform>().Any(t => t.name.Contains("Bucket") || t.name.Contains("Bailing") || t.name == "Water Inside Hull"), Is.False);
-
-        }
-
-        [Test]
-        public void BoatMissionsPauseTheirTimersMotionAndSafeTimeDuringDialogue()
+        public void BuiltBoatHasOnlySwingRowingAndKeepsHullMaskAndLevelRig()
         {
             Open(1);
             var progress = One<BoatProgress>();
-            var barrel = One<RollingBarrel>();
-            var balance = One<BalanceController>();
+            var rowing = One<SwingRowing>();
+            Assert.That(progress.rowing, Is.SameAs(rowing));
+            Assert.That(rowing.progress, Is.SameAs(progress));
+            Assert.That(All<HandDeflector>(), Is.Empty);
+            Assert.That(All<ThreatIndicator>(), Is.Empty);
+            Assert.That(All<Transform>().Any(t => t.name.Contains("Balance") || t.name.Contains("Barrel")
+                || t.name.Contains("Boom") || t.name.Contains("Bailing") || t.name.Contains("Bucket")
+                || t.name == "Water Inside Hull"), Is.False);
+            Assert.That(All<MonoBehaviour>().Any(c => c != null && new[] { "BalanceController", "RollingBarrel",
+                "BarrelContact", "SwingingBoom" }.Contains(c.GetType().Name)), Is.False);
+            Assert.That(All<AudioSource>().Any(a => a.clip != null && (a.clip.name == "boom_creak" || a.clip.name == "barrel_roll")), Is.False);
+            Assert.That(One<BoatRocker>().stableRig, Is.SameAs(One<XROrigin>().transform));
+            Assert.That(One<BoatRocker>().progress, Is.SameAs(progress));
+            Assert.That(One<HullWaterMask>().water, Is.Not.Empty);
+            Assert.That(One<StormEvents>().timeout, Is.EqualTo(120f));
+        }
+
+        [Test]
+        public void BoatTravelsOnlyAlongStartForwardWhileRowingPausesAndRockingKeepsCameraLevel()
+        {
+            Open(1);
+            var progress = One<BoatProgress>();
             var rocker = One<BoatRocker>();
-            var story = StoryDirector.Instance;
-            story.LoadScene("S1", One<XROrigin>().Camera.transform);
-            barrel.Initialize(); balance.Initialize(); rocker.Configure(rocker.boat);
-            progress.Model.SetProgress(0.5f);
+            var rig = One<XROrigin>();
+            var travel = One<BoatTravel>();
+            rocker.Configure(rocker.boat);
+            Vector3 boatPosition = progress.transform.position, rigPosition = rig.transform.position;
+            Quaternion rigRotation = rig.transform.rotation;
+            progress.Step(0.5f, 1f); rocker.Step(0.5f); travel.Apply();
+            Assert.That(progress.Distance, Is.GreaterThan(0f));
+            Vector3 delta = travel.StartForward * progress.Distance;
+            Assert.That(Vector3.Distance(progress.transform.position, boatPosition + delta), Is.LessThan(1e-4f));
+            Assert.That(Vector3.Distance(rig.transform.position, rigPosition + delta), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(rig.transform.rotation, rigRotation), Is.LessThan(0.001f));
+            float distance = progress.Distance, speed = progress.Speed, roll = rocker.RollDegrees;
             progress.Model.Paused = true;
-            barrel.Step(100f); balance.Step(100f);
-            Assert.That(barrel.IsRolling, Is.False);
-            Assert.That(balance.Unlocked, Is.False);
-            progress.Model.Paused = false;
-            barrel.Step(29f);
-            rocker.Step(0.5f); // Roll crosses 2 degrees, after 30 seconds of actual play.
-            barrel.Step(1f);
-            Assert.That(barrel.IsRolling, Is.True);
-            Vector3 position = barrel.visual.localPosition;
-            progress.Model.Paused = true;
-            barrel.Step(10f);
-            Assert.That(barrel.visual.localPosition, Is.EqualTo(position));
-            Assert.That(barrel.Block(), Is.False);
-            progress.Model.Paused = false;
-            Assert.That(One<BarrelContact>().HandleContact(All<HandDeflector>()[0].GetComponent<Collider>()), Is.True,
-                "Stationary controller contact blocks without a hand-velocity threshold");
-            Assert.That(progress.Progress, Is.EqualTo(0.5f));
-            Assert.That(barrel.IsRolling, Is.False);
+            progress.Step(100f, 1f); rocker.Step(100f); travel.Apply();
+            Assert.That(progress.Distance, Is.EqualTo(distance));
+            Assert.That(progress.Speed, Is.EqualTo(speed));
+            Assert.That(rocker.RollDegrees, Is.EqualTo(roll));
+            Assert.That(Vector3.Distance(progress.transform.position, boatPosition + delta), Is.LessThan(1e-4f));
+            progress.Model.Paused = false; progress.Model.BeginCoast();
+            One<SwingRowing>().Step(0.02f);
+            Assert.That(One<SwingRowing>().Paused, Is.True);
+            Assert.That(One<SwingRowing>().StrokePower, Is.Zero);
+            progress.Step(2.02f, 1f); travel.Apply();
+            Assert.That(progress.Speed, Is.Zero);
+            Assert.That(Vector3.Distance(progress.transform.position, boatPosition + travel.StartForward * progress.Distance), Is.LessThan(1e-4f));
+            Assert.That(Quaternion.Angle(rig.transform.rotation, rigRotation), Is.LessThan(0.001f));
+        }
 
-            balance.Step(0.1f); // 50% progress unlocks the balance mission.
-            Assert.That(balance.Unlocked, Is.True);
-            barrel.Step(50f);
-            Assert.That(barrel.IsRolling, Is.False, "Barrel stays secured during the balance mission");
-            Assert.That(barrel.visual.gameObject.activeSelf, Is.False);
-            float safe = balance.Model.SafeSeconds, roll = balance.Model.RollDegrees;
-            progress.Model.Paused = true;
-            balance.Step(100f); rocker.Step(100f);
-            Assert.That(balance.Model.SafeSeconds, Is.EqualTo(safe));
-            Assert.That(balance.Model.RollDegrees, Is.EqualTo(roll));
-            progress.Model.Paused = false;
-            balance.Step(1f);
-            Assert.That(balance.Model.ActiveSeconds, Is.GreaterThan(1f));
-            Assert.That(progress.Model.Efficiency, Is.EqualTo(balance.Model.Efficiency));
-
+        [Test]
+        public void S1RouteRevealAndEveryMovingFollowerUseTheBoatFrame()
+        {
+            Open(1);
+            var travel = One<BoatTravel>();
+            var boat = travel.transform;
+            Assert.That(Vector3.Distance(travel.StartPosition, SceneBuilder.BoatStartPosition), Is.LessThan(1e-4f));
+            var water = GameObject.Find("Water (Water_Storm_Boat)").GetComponentsInChildren<Renderer>();
+            Bounds lake = water[0].bounds;
+            foreach (var renderer in water.Skip(1)) lake.Encapsulate(renderer.bounds);
+            foreach (float distance in new[] { -6f, 0f, 160f, 160f + BoatSpeedModel.MaximumCoastDistance,
+                160f + BoatSpeedModel.MaximumCoastDistance + LightRevealModel.StartDistance })
+            {
+                Vector3 point = travel.StartPosition + travel.StartForward * distance;
+                Assert.That(point.x, Is.InRange(lake.min.x + 30f, lake.max.x - 30f));
+                Assert.That(point.z, Is.InRange(lake.min.z + 30f, lake.max.z - 30f));
+            }
+            var weather = One<WeatherController>();
+            Assert.That(weather.rain.transform.parent, Is.SameAs(boat));
+            Assert.That(weather.rain.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+            Assert.That(weather.wind.transform.IsChildOf(boat), Is.True);
+            var lightning = One<StormLightning>();
+            Assert.That(lightning.transform.parent, Is.SameAs(boat));
+            Assert.That(lightning.observer, Is.SameAs(One<XROrigin>().Camera.transform));
+            Assert.That(One<HullWaterMask>().boat, Is.SameAs(One<BoatRocker>().boat));
+            Assert.That(One<BoatRocker>().boat.parent, Is.SameAs(boat));
+            Assert.That(One<XROrigin>().transform.parent, Is.SameAs(boat));
+            Assert.That(One<Subtitle>().head, Is.SameAs(One<XROrigin>().Camera.transform));
+            Assert.That(One<Subtitle>().transform.parent, Is.SameAs(boat));
+            var effects = One<BoatSpeedEffects>();
+            foreach (var foam in new[] { effects.bow, effects.port, effects.starboard })
+            {
+                Assert.That(foam.transform.parent, Is.SameAs(boat));
+                Assert.That(foam.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+                Assert.That(foam.emission.rateOverTime.constant, Is.Zero);
+            }
+            Assert.That(effects.rush.clip.name, Is.EqualTo("wind_gust"));
+            Assert.That(effects.rush.loop, Is.True);
+            Assert.That(effects.rush.dopplerLevel, Is.Zero);
+            Assert.That(effects.rush.transform, Is.SameAs(effects.bow.transform));
+            Assert.That(One<SwingRowing>().strokeAudio.transform.IsChildOf(boat), Is.True);
+            Assert.That(All<Transform>().Single(t => t.name == "BowSplash").IsChildOf(boat), Is.True);
         }
 
         [Test]
@@ -909,6 +941,7 @@ namespace EyesOnTheLight.Tests
             var camera = One<XROrigin>().Camera;
             var storm = One<StormEvents>();
             var boat = One<BoatProgress>().transform;
+            var hull = One<BoatRocker>().boat;
             var rig = All<Transform>().Single(t => t.name == "Reefed Sail Rig");
             var renderers = rig.GetComponentsInChildren<Renderer>();
             Assert.That(renderers.Length, Is.GreaterThanOrEqualTo(2));
@@ -925,7 +958,7 @@ namespace EyesOnTheLight.Tests
                         foreach (float roll in new[] { -3f, 3f })
                         {
                             camera.transform.localPosition = Vector3.up * height;
-                            boat.localRotation = Quaternion.Euler(pitch, 0f, roll);
+                            hull.localRotation = Quaternion.Euler(pitch, 0f, roll);
                             Vector3 eye = camera.transform.position;
                             var ray = new Ray(eye, (storm.LightTarget.position - eye).normalized);
                             float distance = Vector3.Distance(eye, storm.LightTarget.position);
@@ -952,7 +985,7 @@ namespace EyesOnTheLight.Tests
             var mask = One<HullWaterMask>();
             Assert.That(mask.water, Is.Not.Empty);
             foreach (var renderer in mask.water)
-                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("EyesOnTheLight/BoatMaskedWater"));
+                Assert.That(renderer.sharedMaterial.shader.name, Is.EqualTo("EyesOnTheLight/StormSea"));
             foreach (float roll in new[] { -14f, 0f, 14f })
                 foreach (float pitch in new[] { -2f, 2f })
                 {
@@ -966,12 +999,17 @@ namespace EyesOnTheLight.Tests
                             point.y = 0f; // sample the actual lake plane, not the rolled deck
                             Assert.That(mask.Masks(point), Is.True, $"Lake inside hull at {roll}/{pitch}: {point}");
                         }
-                    Assert.That(mask.Masks(new Vector3(3f, 0f, 0f)), Is.False);
+                    Vector3 exterior = mask.boat.TransformPoint(new Vector3(3f, 0f, 0f)); exterior.y = 0f;
+                    Assert.That(mask.Masks(exterior), Is.False);
                     var block = new MaterialPropertyBlock();
                     mask.water[0].GetPropertyBlock(block);
                     Assert.That(block.GetFloat("_HullMaskEnabled"), Is.EqualTo(1f));
                     Assert.That(block.GetMatrix("_WorldToHull"), Is.EqualTo(mask.boat.worldToLocalMatrix));
                 }
+            Vector3 originalCentre = mask.boat.position;
+            One<BoatProgress>().Model.CompleteRoute(); One<BoatTravel>().Apply(); mask.Apply();
+            Assert.That(mask.Masks(new Vector3(mask.boat.position.x, 0f, mask.boat.position.z)), Is.True);
+            Assert.That(mask.Masks(originalCentre), Is.False, "The mask must leave its original world position with the hull");
         }
 
         [Test]
@@ -1025,100 +1063,6 @@ namespace EyesOnTheLight.Tests
             Assert.That(All<StormLightning>(), Is.Empty);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void WoodenBoomClearsHorizonInBoatAndDialogueFramingAndStillCrossesTheHead(bool dialogue)
-        {
-            Open(1);
-            var camera = One<XROrigin>().Camera;
-            camera.aspect = SceneSnapshot.Width / (float)SceneSnapshot.Height;
-            var boom = One<SwingingBoom>();
-            var visual = boom.transform.Find("Faceted Wooden Boom");
-            Assert.That(visual, Is.Not.Null);
-            var mesh = visual.GetComponent<MeshFilter>().sharedMesh;
-            Assert.That(mesh.name, Is.Not.EqualTo("Cube"));
-            Assert.That(mesh.vertexCount, Is.GreaterThan(24));
-            Assert.That(mesh.triangles.Length / 3, Is.LessThanOrEqualTo(160));
-            Assert.That(AssetDatabase.Contains(mesh), Is.True);
-            Assert.That(mesh.isReadable, Is.True, "Generated spar survives scene saving with its CPU geometry intact");
-            var material = visual.GetComponent<Renderer>().sharedMaterial;
-            Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/VertexColorLowPoly"));
-            Assert.That(material, Is.SameAs(boom.transform.parent.Find("Boat_Storm").GetComponentInChildren<Renderer>().sharedMaterial));
-            Assert.That(mesh.colors.All(c => c.a == 1f), Is.True);
-            Assert.That(mesh.colors.Select(c => c.r).Distinct().Count(), Is.GreaterThan(3));
-            Assert.That(visual.GetComponentsInChildren<Collider>(), Is.Empty);
-            Assert.That(boom.transform.localPosition, Is.EqualTo(new Vector3(0, 1.72f, 1.77f)));
-            Assert.That(boom.transform.localScale, Is.EqualTo(new Vector3(1, 1, 1.5f)));
-            var trigger = boom.GetComponent<BoxCollider>();
-            Assert.That(trigger.center, Is.EqualTo(new Vector3(0, 0.1f, -2.1f)));
-            Assert.That(trigger.size, Is.EqualTo(new Vector3(0.35f, 0.4f, 4.2f)));
-            Assert.That(boom.swingAngle, Is.EqualTo(65f));
-            Assert.That(boom.swingDuration, Is.EqualTo(1f));
-            Assert.That(boom.warningDuration, Is.EqualTo(1.5f));
-            var authoredPose = boom.transform.localRotation;
-            boom.Configure(boom.boatProgress, boom.pose, boom.pivot, boom.creak, boom.minInterval, boom.maxInterval);
-            Assert.That(Quaternion.Angle(boom.transform.localRotation, authoredPose), Is.LessThan(0.01f));
-            if (dialogue)
-            {
-                var story = StoryDirector.Instance;
-                story.LoadScene("S1", camera.transform);
-                story.PlaySequence(new[] { "S1_01", "S1_02", "S1_03", "S1_04", "S1_05", "S1_06" });
-                story.Dialogue.Advance();
-                story.Dialogue.RefreshPresentation();
-            }
-            foreach (float yaw in new[] { -boom.swingAngle, boom.swingAngle })
-            {
-                boom.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler) * Quaternion.Euler(0, yaw, 0);
-                var visible = new System.Collections.Generic.List<Vector3>();
-                var nearHorizon = new System.Collections.Generic.List<float>();
-                // Use the rendered shaft's full radius, not just a bounding-box corner.
-                for (int i = 0; i <= 420; i++)
-                {
-                    float distance = i * 0.01f;
-                    Vector3 point = visual.TransformPoint(new Vector3(0, 0.1f, -distance));
-                    Vector3 screen = camera.WorldToViewportPoint(point);
-                    if (screen.z <= 0 || screen.x < 0 || screen.x > 1 || screen.y < 0 || screen.y > 1) continue;
-                    visible.Add(screen);
-                    Vector3 delta = point - camera.transform.position;
-                    float elevation = Mathf.Atan2(delta.y, new Vector2(delta.x, delta.z).magnitude) * Mathf.Rad2Deg;
-                    float radiusAngle = Mathf.Atan2(0.114f, delta.magnitude) * Mathf.Rad2Deg;
-                    if (Mathf.Abs(elevation) <= 2f + radiusAngle) nearHorizon.Add(screen.x);
-                }
-                Assert.That(visible.Count, Is.GreaterThan(20));
-                float span = visible.Max(p => p.x) - visible.Min(p => p.x);
-                Assert.That(span, Is.InRange(0.25f, 0.55f), "A spar may leave one side of the view, never span the whole image");
-                float horizonSpan = nearHorizon.Count == 0 ? 0 : nearHorizon.Max() - nearHorizon.Min();
-                Assert.That(horizonSpan, Is.LessThan(0.15f), "Only the mast junction may cross the +/-2 degree horizon band");
-                Vector3 slope = visible.Last() - visible.First();
-                float angle = Mathf.Atan2(Mathf.Abs(slope.y), Mathf.Abs(slope.x) * camera.aspect) * Mathf.Rad2Deg;
-                Assert.That(angle, Is.GreaterThan(10f), "Visible spar must read diagonally in both resting poses");
-            }
-            boom.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler);
-            Vector3 localHead = boom.transform.InverseTransformPoint(camera.transform.position);
-            Assert.That(new Bounds(trigger.center, trigger.size).Contains(localHead), Is.True, "Yaw-zero swing still reaches the standing head");
-            Assert.That(boom.creak.clip.name, Is.EqualTo("boom_creak"));
-        }
-
-        [Test]
-        public void WoodenBoomMeshHasTaperedFacetsLashingsAndNoDegenerateFaces()
-        {
-            var data = typeof(SceneBuilder).GetMethod("BoomSparMesh", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
-            var vertices = (System.Collections.Generic.List<Vector3>)data.GetType().GetField("vertices").GetValue(data);
-            var colors = (System.Collections.Generic.List<Color>)data.GetType().GetField("colors").GetValue(data);
-            Assert.That(vertices.Count / 3, Is.EqualTo(128));
-            Assert.That(colors.All(c => c.a == 1f), Is.True);
-            foreach (float distance in new[] { 0f, 4.2f })
-            {
-                float radius = vertices.Where(p => Mathf.Abs(p.z + distance) < 0.0001f).Max(p => new Vector2(p.x, p.y - 0.1f).magnitude);
-                Assert.That(radius, Is.EqualTo(distance == 0 ? 0.1f : 0.065f).Within(0.0001f));
-            }
-            foreach (float band in new[] { 0.42f, 3.25f })
-                Assert.That(vertices.Where(p => Mathf.Abs(p.z + band) < 0.036f)
-                    .Max(p => new Vector2(p.x, p.y - 0.1f).magnitude),
-                    Is.GreaterThan(Mathf.Lerp(0.1f, 0.065f, band / 4.2f) + 0.01f), "Lashings have real relief");
-            for (int i = 0; i < vertices.Count; i += 3)
-                Assert.That(Vector3.Cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]).sqrMagnitude, Is.GreaterThan(0.000000000001f));
-        }
 
         private static void Open(int index) => EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[index], OpenSceneMode.Single);
         private static T[] All<T>() where T : Component => SceneManager.GetActiveScene().GetRootGameObjects()

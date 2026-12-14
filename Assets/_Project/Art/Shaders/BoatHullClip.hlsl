@@ -14,6 +14,7 @@ void ClipBoatInterior(float3 positionWS)
         : p.z < 4.42 ? lerp(1.26, 0.66, saturate((p.z - 3.25) / 1.17))
         : p.z < 5.25 ? lerp(0.66, 0.095, saturate((p.z - 4.42) / 0.83))
         : lerp(0.095, 0.04, saturate((p.z - 5.25) / 0.1));
-    if (_HullMaskEnabled > 0.5 && p.z >= -5.25 && p.z <= 5.35 && p.y >= -2 && p.y <= 1.5)
+    // HullWaterMask.HullFloor == -2; deliberately no upper clipping limit.
+    if (_HullMaskEnabled > 0.5 && p.z >= -5.25 && p.z <= 5.35 && p.y >= -2)
         clip(abs(p.x) - width);
 }

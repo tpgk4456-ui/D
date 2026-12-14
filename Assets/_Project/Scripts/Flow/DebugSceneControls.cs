@@ -66,7 +66,7 @@ namespace EyesOnTheLight.Flow
             if (progress != null)
             {
                 SkipDialogue();
-                progress.Model.SetProgress(1f);
+                progress.Model.CompleteRoute();
                 return true;
             }
             var walking = FindAnyObjectByType<WalkOnWaterDirector>();

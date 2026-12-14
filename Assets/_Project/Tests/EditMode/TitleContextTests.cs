@@ -100,6 +100,7 @@ namespace EyesOnTheLight.Tests
                         prompt.Show(control, action);
                         Assert.That(prompt.IsShowing, Is.True, control + "/" + action);
                         CheckLabels(prompt.PromptCanvas);
+                        SceneSnapshot.VerifyStoryText(camera, "Prompt fit " + language + "/" + control + "/" + action);
                     }
                 SceneSnapshot.VerifyStoryText(camera, "Prompt fit " + language);
             }

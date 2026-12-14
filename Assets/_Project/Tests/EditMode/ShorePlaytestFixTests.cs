@@ -36,16 +36,18 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void ExportedTrunksHaveMatchingCollidersAndClearEveryQuestApproach()
+        public void IdyllicTrunksRetainAnchorsAndClearEveryQuestApproach()
         {
             var model = All<Transform>().Single(t => t.name == "Lakeshore");
-            var trunks = model.GetComponentsInChildren<CapsuleCollider>();
-            Assert.That(trunks.Length, Is.EqualTo(8));
+            var anchors = model.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("S0_Trunk_")).ToArray();
+            Assert.That(anchors.Length, Is.EqualTo(8));
+            var colliders = model.GetComponentsInChildren<CapsuleCollider>(true);
+            Assert.That(colliders.Length, Is.EqualTo(8), "The eight gameplay trunks must still block walking");
             Assert.That(model.GetComponentsInChildren<MeshRenderer>().Length, Is.EqualTo(1), "Keep one shore draw call");
-            var filter = model.GetComponentInChildren<MeshFilter>();
-            using var meshRead = MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
-            using var meshPoints = new NativeArray<Vector3>(meshRead[0].vertexCount, Allocator.Temp);
-            meshRead[0].GetVertices(meshPoints);
+            var background = All<Transform>().Single(t => t.name == "S0 Background");
+            Assert.That(background.GetComponentsInChildren<Collider>(true).Where(c => !(c is TerrainCollider)), Is.Empty);
+            var trunks = anchors.Select(anchor => background.Find(anchor.name + " - Idyllic Tree")).ToArray();
+            Assert.That(trunks.All(t => t != null), Is.True, "Every original trunk anchor gets its Idyllic replacement");
             var approaches = All<ShoreItem>().Select(ItemBounds).ToList();
             approaches.Add(new Bounds(shore.origin.position, Vector3.zero));
             approaches.Add(new Bounds(shore.knot.AttachPoint, Vector3.zero));
@@ -55,22 +57,44 @@ namespace EyesOnTheLight.Tests
             var netBounds = ItemBounds(shore.net);
             netBounds.center += new Vector3(-1.7f, 0f, -0.3f);
             approaches.Add(netBounds);
-            foreach (var trunk in trunks)
+            for (int i = 0; i < trunks.Length; i++)
             {
-                Assert.That(trunk.name.StartsWith("S0_Trunk_"), Is.True);
-                Assert.That(trunk.center, Is.EqualTo(Vector3.up * 0.295f));
-                Assert.That(trunk.radius, Is.EqualTo(0.115f));
-                Assert.That(trunk.height, Is.EqualTo(0.95f));
+                var trunk = trunks[i];
+                Assert.That(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromOriginalSource(trunk.gameObject)),
+                    Does.StartWith("Assets/Idyllic Fantasy Nature/Prefabs/"));
+                Assert.That(Vector2.Distance(new Vector2(trunk.position.x, trunk.position.z),
+                    new Vector2(anchors[i].position.x, anchors[i].position.z)), Is.LessThan(0.001f));
+                Assert.That(trunk.GetComponentsInChildren<Renderer>(true), Is.Not.Empty);
+                var collider = anchors[i].GetComponent<CapsuleCollider>();
+                Assert.That(collider, Is.Not.Null, anchors[i].name);
+                Assert.That(collider.enabled && !collider.isTrigger, Is.True);
+                Assert.That(collider.direction, Is.EqualTo(1));
+                Vector3 center = collider.transform.TransformPoint(collider.center);
+                float radius = collider.radius * Mathf.Max(Mathf.Abs(collider.transform.lossyScale.x), Mathf.Abs(collider.transform.lossyScale.z));
+                float height = collider.height * Mathf.Abs(collider.transform.lossyScale.y);
+                Assert.That(height, Is.EqualTo(1f).Within(0.001f));
+                Assert.That(Vector2.Distance(new Vector2(center.x, center.z),
+                    new Vector2(anchors[i].position.x, anchors[i].position.z)), Is.LessThan(0.001f));
+                float floor = trunk.GetComponentsInChildren<Renderer>(true).Min(r => r.bounds.min.y);
+                Assert.That(center.y - height * 0.5f, Is.EqualTo(floor).Within(0.005f));
+                float meshRadius = 0;
                 int baseVertices = 0;
-                foreach (var vertex in meshPoints)
+                foreach (var filter in trunk.GetComponentsInChildren<MeshFilter>(true))
                 {
-                    Vector3 local = trunk.transform.InverseTransformPoint(filter.transform.TransformPoint(vertex));
-                    if (Mathf.Abs(local.y + 0.18f) < 0.002f && Mathf.Abs(new Vector2(local.x, local.z).magnitude - 0.115f) < 0.002f)
+                    using var read = MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
+                    using var points = new NativeArray<Vector3>(read[0].vertexCount, Allocator.Temp);
+                    read[0].GetVertices(points);
+                    foreach (var vertex in points)
+                    {
+                        var point = filter.transform.TransformPoint(vertex);
+                        if (point.y > floor + 0.35f) continue;
                         baseVertices++;
+                        meshRadius = Mathf.Max(meshRadius, Vector2.Distance(new Vector2(point.x, point.z), new Vector2(center.x, center.z)));
+                    }
                 }
-                Assert.That(baseVertices, Is.GreaterThanOrEqualTo(7), "Collider must match the baked seven-sided trunk " + trunk.name);
-                Vector3 center = trunk.transform.TransformPoint(trunk.center);
-                float radius = trunk.radius * trunk.transform.lossyScale.x;
+                Assert.That(baseVertices, Is.GreaterThan(6), "Measure actual Idyllic trunk geometry across its LODs");
+                Assert.That(radius, Is.EqualTo(meshRadius).Within(0.005f), "Collider follows the replacement trunk base");
+                Assert.That(radius, Is.LessThanOrEqualTo(0.115f * Mathf.Abs(anchors[i].lossyScale.x) + 0.005f), "Retain original gameplay footprint");
                 foreach (var approach in approaches)
                 {
                     Vector3 point = approach.ClosestPoint(new Vector3(center.x, approach.center.y, center.z));
@@ -83,7 +107,7 @@ namespace EyesOnTheLight.Tests
             var targets = All<ShoreItem>().Select(item => item.transform.position).ToList();
             targets.Add(shore.knot.AttachPoint);
             targets.Add(shore.walkArea.Clamp(shore.bow.position));
-            foreach (var target in targets) AssertLaneTo(target, trunks);
+            foreach (var target in targets) AssertLaneTo(target, colliders);
             var reachable = ReachableSand();
             foreach (var target in targets)
                 Assert.That(reachable.Any(p => Vector3.ProjectOnPlane(p - target, Vector3.up).magnitude < 1.25f),
@@ -97,7 +121,8 @@ namespace EyesOnTheLight.Tests
             Vector3 delta = Vector3.ProjectOnPlane(end - start, Vector3.up);
             var hits = Physics.SphereCastAll(start + Vector3.up, 0.75f, delta.normalized, delta.magnitude,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            Assert.That(hits.Any(hit => trunks.Contains(hit.collider)), Is.False, "1.5m tree-free lane to " + target);
+            Assert.That(hits.Any(hit => trunks.Contains(hit.collider)),
+                Is.False, "1.5m tree-free lane to " + target);
         }
 
         private static Bounds ItemBounds(ShoreItem item)

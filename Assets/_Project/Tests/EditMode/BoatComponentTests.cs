@@ -25,35 +25,6 @@ namespace EyesOnTheLight.Tests
             objects.Clear();
         }
 
-        [Test]
-        public void BoomReportsDuckingAtTheCrossingAndFreezesDuringDialogue()
-        {
-            var progress = Create("Progress").AddComponent<BoatProgress>();
-            var head = Create("Head").transform;
-            head.localPosition = Vector3.up * 1.7f;
-            var pose = Create("Pose").AddComponent<BodyPoseDetector>();
-            pose.head = head;
-            pose.Calibrate();
-            var boom = Create("Boom").AddComponent<SwingingBoom>();
-            boom.Configure(progress, pose, minimumInterval: 8f, maximumInterval: 8f);
-            int warnings = 0, dodges = 0;
-            boom.OnWarning += () => warnings++;
-            boom.OnDodged += () => dodges++;
-            boom.Paused = true;
-            boom.Step(20f);
-            Assert.That(warnings, Is.Zero);
-            boom.Paused = false;
-            boom.Step(6.5f);
-            Assert.That(warnings, Is.EqualTo(1));
-            boom.Step(1.5f);
-            head.localPosition = Vector3.up;
-            boom.Step(0.5f);
-            Assert.That(dodges, Is.Zero, "Do not report success until the swing finishes");
-            boom.Step(0.5f);
-            Assert.That(dodges, Is.EqualTo(1));
-            boom.Step(0f);
-            Assert.That(dodges, Is.EqualTo(1));
-        }
 
         [Test]
         public void StormClockPausesAndLightRemainsLockedUntilDialogueCompletion()
@@ -71,7 +42,9 @@ namespace EyesOnTheLight.Tests
             Assert.That(storm.Elapsed, Is.Zero);
             Assert.That(revealed, Is.Zero);
             storm.Paused = false;
-            storm.Step(90f);
+            storm.Step(119.9f);
+            Assert.That(revealed, Is.Zero, "Timeout counts 120 unpaused seconds");
+            storm.Step(0.1f);
             Assert.That(revealed, Is.EqualTo(1));
             storm.RevealPaused = true;
             storm.Step(100f);
@@ -88,55 +61,85 @@ namespace EyesOnTheLight.Tests
             Assert.That(chosen, Is.EqualTo(1));
         }
 
+
         [Test]
-        public void BoomWarnsThenPenalizesStandingHeadOnlyOncePerSwing()
+        public void RowerUsesBeatAtFullAmplitudeWithoutInputAndFreezesWithTheMission()
+        {
+            Transform left = Create("Left arm").transform, right = Create("Right arm").transform;
+            left.localRotation = Quaternion.Euler(0f, 0f, 15f);
+            right.localRotation = Quaternion.Euler(0f, 0f, -15f);
+            Quaternion leftRest = left.localRotation, rightRest = right.localRotation;
+            var progress = Create("Progress").AddComponent<BoatProgress>();
+            var rowing = Create("Swing rowing").AddComponent<SwingRowing>();
+            rowing.progress = progress;
+            rowing.Rhythm.Tick(RhythmRowingModel.LeadSeconds);
+            Assert.That(rowing.StrokePower, Is.Zero);
+            var rower = Create("Disciple").AddComponent<DiscipleRower>();
+            rower.Configure(left, right, rowing, 30f);
+            rower.ApplyStroke();
+            Assert.That(Quaternion.Angle(left.localRotation, leftRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(right.localRotation, rightRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
+            Quaternion pose = left.localRotation;
+            progress.Model.Paused = true;
+            rowing.Step(10f);
+            Assert.That(rowing.Rhythm.Elapsed, Is.EqualTo(RhythmRowingModel.LeadSeconds));
+            rower.ApplyStroke();
+            Assert.That(left.localRotation, Is.EqualTo(pose));
+        }
+
+        [TestCase(50)]
+        [TestCase(60)]
+        public void ExplicitRhythmPowerReachesGoalEvenWhenAttachedRowingHasNoInput(int hz)
         {
             var progress = Create("Progress").AddComponent<BoatProgress>();
-            progress.Model.SetProgress(0.8f);
-            Transform head = Create("Head").transform;
-            head.localPosition = Vector3.up * 2f;
-            var pose = head.gameObject.AddComponent<BodyPoseDetector>();
-            pose.head = head;
-            pose.Calibrate();
-            var hitbox = Create("Head Hitbox").AddComponent<HeadHitbox>();
-            var boom = Create("Boom").AddComponent<SwingingBoom>();
-            boom.Configure(progress, pose, minimumInterval: 8f, maximumInterval: 8f);
-            int shakes = 0;
-            boom.OnCameraShake.AddListener(() => shakes++);
-            boom.Step(6.5f);
-            Assert.That(boom.Phase, Is.EqualTo(BoomPhase.Warning));
-            boom.OnHeadHit(hitbox);
-            Assert.That(progress.Progress, Is.EqualTo(0.8f));
-            boom.Step(1.49f);
-            Assert.That(boom.Phase, Is.EqualTo(BoomPhase.Warning));
-            boom.Step(0.02f);
-            Assert.That(boom.Phase, Is.EqualTo(BoomPhase.Swinging));
-            head.localPosition = Vector3.up * 1.5f;
-            boom.OnHeadHit(hitbox);
-            Assert.That(shakes, Is.Zero);
-            head.localPosition = Vector3.up * 2f;
-            boom.OnHeadHit(hitbox);
-            boom.OnHeadHit(hitbox);
-            Assert.That(progress.Progress, Is.EqualTo(0.7f).Within(0.000001f));
-            Assert.That(shakes, Is.EqualTo(1));
-            boom.Step(1f);
-            Assert.That(boom.Phase, Is.EqualTo(BoomPhase.Waiting));
+            progress.rowing = progress.gameObject.AddComponent<SwingRowing>();
+            progress.rowing.progress = progress;
+            var rhythm = new RhythmRowingModel();
+            float dt = 1f / hz;
+            int nextBeat = 0;
+            for (int i = 0; i < 60 * hz && !progress.Model.HasReachedGoal; i++)
+            {
+                rhythm.Tick(dt);
+                if (rhythm.Elapsed + 1e-6 >= rhythm.BeatTime(nextBeat))
+                {
+                    Assert.That(rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Perfect));
+                    nextBeat++;
+                }
+                progress.Step(dt, rhythm.StrokePower);
+            }
+            Assert.That(progress.rowing.StrokePower, Is.Zero, "Explicit power must not read the idle input component");
+            Assert.That(progress.Model.HasReachedGoal, Is.True);
+            Assert.That(rhythm.Elapsed, Is.InRange(35d, 42d));
+            Assert.That(rhythm.PerfectCount, Is.GreaterThan(30));
+            Assert.That(rhythm.OffBeatCount, Is.Zero);
         }
 
         [Test]
-        public void RowerRotatesBothArmsRelativeToTheirOriginalPose()
+        public void RowingGoalAnchorsReveal120MetresFromTravelledBoatAndCoastsToStop()
         {
-            Transform left = Create("Left arm").transform;
-            Transform right = Create("Right arm").transform;
-            left.localRotation = Quaternion.Euler(0f, 0f, 15f);
-            right.localRotation = Quaternion.Euler(0f, 0f, -15f);
-            Quaternion leftRest = left.localRotation;
-            Quaternion rightRest = right.localRotation;
-            var rower = Create("Disciple").AddComponent<DiscipleRower>();
-            rower.Configure(left, right, 30f, 1f);
-            rower.Step(0.25f);
-            Assert.That(Quaternion.Angle(left.localRotation, leftRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
-            Assert.That(Quaternion.Angle(right.localRotation, rightRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
+            Create("XR Interaction Manager").AddComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>();
+            var progress = Create("Progress").AddComponent<BoatProgress>();
+            progress.transform.SetPositionAndRotation(new Vector3(12f, 0f, -100f), Quaternion.Euler(0f, 32f, 0f));
+            var travel = progress.gameObject.AddComponent<BoatTravel>(); travel.Configure(progress);
+            var storm = Create("Storm").AddComponent<StormEvents>();
+            storm.Init(progress, progress.transform);
+            for (int i = 0; i < 2500 && !progress.Model.HasReachedGoal; i++) progress.Step(0.02f, 1f);
+            Vector3 expectedOrigin = travel.StartPosition + travel.StartForward * progress.Distance;
+            float speed = progress.Speed;
+            storm.Step(0.02f);
+            Assert.That(storm.LightRevealed, Is.True);
+            Assert.That(storm.Elapsed, Is.LessThan(120f));
+            Assert.That(Vector3.Distance(storm.LightTarget.position,
+                expectedOrigin + Vector3.up * 1.7f + travel.StartForward * 120f), Is.LessThan(1e-4f));
+            Assert.That(progress.Model.RowingStopped, Is.True);
+            Assert.That(progress.Speed, Is.EqualTo(speed));
+            Vector3 anchor = storm.LightTarget.position;
+            progress.Step(2.02f, 1f); travel.Apply();
+            Assert.That(progress.Speed, Is.Zero);
+            Assert.That(Vector3.Distance(storm.LightTarget.position, anchor), Is.LessThan(1e-4f), "Reveal anchor is captured once");
+            storm.Step(21.1f);
+            Assert.That(Vector3.Distance(storm.LightTarget.position,
+                expectedOrigin + Vector3.up * 1.7f + travel.StartForward * 28f), Is.LessThan(1e-4f));
         }
 
         [Test]

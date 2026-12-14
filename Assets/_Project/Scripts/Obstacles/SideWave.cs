@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace EyesOnTheLight.Obstacles
 {
@@ -9,31 +9,29 @@ namespace EyesOnTheLight.Obstacles
         public float sweepDuration = 0.5f;
         public override ObstacleType Type => ObstacleType.SideWave;
         protected override float HitPenalty => 0.30f;
-        private Vector3 sweepStart;
-        private bool impacted;
+        private Vector3 sweepStart, localEnd;
+        private float crossing;
 
-        public static bool CanDodge(float leanX, ObstacleSide waveOrigin)
-        {
-            return waveOrigin == ObstacleSide.Left ? leanX > 0.25f
-                : waveOrigin == ObstacleSide.Right && leanX < -0.25f;
-        }
+        public static bool CanDodge(float leanX, ObstacleSide waveOrigin) =>
+            (waveOrigin == ObstacleSide.Left || waveOrigin == ObstacleSide.Right)
+            && ObstacleJudge.LeanState(false, waveOrigin == ObstacleSide.Left ? leanX : -leanX);
 
-        // A volume overlap is only visual. Lean is evaluated once, at the sweep's midpoint.
         public override void OnHeadHit(HeadHitbox hitbox) { }
-        protected override void OnActivated() => sweepStart = transform.position;
+        protected override void OnActivated()
+        {
+            sweepStart = Context.ToLocal(transform.position);
+            localEnd = Context.ToLocal(sweepEnd);
+            crossing = ActiveStartedAt + sweepDuration * ObstacleJudge.CrossingFraction(
+                sweepStart, localEnd, CurrentPose.head, Vector3.right);
+        }
 
         protected override void OnActiveStep(float dt)
         {
             float progress = Mathf.Clamp01(ActiveElapsed / Mathf.Max(0.01f, sweepDuration));
-            transform.position = Vector3.Lerp(sweepStart, sweepEnd, progress);
-            if (!impacted && progress >= 0.5f)
-            {
-                impacted = true;
-                if (Context.pose != null) Context.pose.Refresh();
-                if (CanDodge(Context.pose != null ? Context.pose.LeanX : 0f, side)) ResolveDodge();
-                else ResolveHit();
-            }
-            if (progress >= 1f) Finish();
+            transform.position = Context.ToWorld(Vector3.Lerp(sweepStart, localEnd, progress));
+            if (!IsResolved && Clock >= crossing + ObstacleJudge.SideAfter)
+                ResolveWindow(ObstacleJudge.SideWave(Poses, crossing, side));
+            if (progress >= 1f && IsResolved) Finish();
         }
 
         protected override void OnPenaltyApplied()

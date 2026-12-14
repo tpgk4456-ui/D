@@ -29,7 +29,7 @@ using Object = UnityEngine.Object;
 
 namespace EyesOnTheLight.EditorTools
 {
-    /// <summary>Rebuildable placeholder scenes. All generated asset paths and GUIDs remain stable on rerun.</summary>
+    /// <summary>Legacy construction helpers. Saved scenes, prefabs and assets are the source of truth; generation is disabled.</summary>
     public static partial class SceneBuilder
     {
         public const string SceneFolder = "Assets/_Project/Scenes";
@@ -64,70 +64,18 @@ namespace EyesOnTheLight.EditorTools
             public Material water, wood, shore, cloth, glow, rain;
             public Material[] skies, skyboxes;
             public Material lowPoly, shoreLowPoly, jesus, halo, haloNear, column, reflection, core, lightning, spray;
+            public Material shoreBeach, shoreRock, shorePath;
             public VolumeProfile environment, sinking;
             public List<StageSection> stages;
         }
 
-        [MenuItem("Eyes on the Light/2. Build All Scenes")]
-        public static void BuildAllScenes() => BuildAll.Run();
+        // Saved scenes and their referenced assets are hand-owned. This legacy entry point
+        // deliberately fails before imports, asset writes or scene changes can occur.
+        public static void BuildAllScenes() => Build();
 
-        /// <summary>Requires already compiled samples; tests call this directly, never importing scripts mid-test.</summary>
         public static void Build()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
-                throw new InvalidOperationException("Leave Play mode before building scenes.");
-            XRProjectSetup.EnsureRuntimeShaders();
-            XriSamples.RequireImported();
-            var rigPrefab = XriSamples.FindPrefab("XR Origin (XR Rig)", "Starter Assets");
-            var rayPrefab = XriSamples.FindPrefab("Ray Interactor", "Starter Assets");
-            var simulatorPrefab = XriSamples.SimulatorPrefab();
-            EnsureFolder(SceneFolder);
-            EnsureFolder(GeneratedFolder);
-            CreateAudioCatalog();
-            Palette palette = CreateAssets();
-            for (int index = 0; index < ScenePaths.Length; index++)
-            {
-                Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                bool storm = index == 1 || index == 2;
-                CreateEnvironment(index, palette, out WeatherController weather);
-                new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
-                Rig rig = CreateRig(rigPrefab, rayPrefab, index);
-                GameObject simulator = (GameObject)PrefabUtility.InstantiatePrefab(simulatorPrefab);
-                simulator.name = "XR Simulator (Editor Only)";
-                simulator.tag = "EditorOnly";
-                simulator.AddComponent<EditorOnlySimulator>();
-                var subtitles = new GameObject("Subtitle").AddComponent<Subtitle>();
-                subtitles.Configure(rig.head);
-                WorldSpaceUI.EnsureEventSystem();
-
-                // Only S0 serializes SceneFlow. Other scenes resolve its persistent instance at runtime.
-                if (index == 0)
-                {
-                    var flow = new GameObject("SceneFlow (Persistent)").AddComponent<SceneFlow>();
-                    var shore = CreateShore(rig, palette);
-                    var title = new GameObject("TitleMenu").AddComponent<TitleMenu>();
-                    title.shore = shore;
-                    title.Configure(flow, rig.head, subtitles);
-                }
-                else if (index == 1) CreateBoat(rig, subtitles, weather, palette);
-                else if (index == 2) CreateWalking(rig, palette);
-                else CreateEnding(rig, subtitles, weather, palette);
-
-                var prompts = new GameObject("Interaction Prompts").AddComponent<InteractionPrompt>();
-                prompts.Configure(rig.head);
-
-                weather.stormOnStart = storm;
-                // Preserve prefab overrides on rig children and on its newly configured rays.
-                foreach (var root in scene.GetRootGameObjects())
-                    foreach (Component component in root.GetComponentsInChildren<Component>(true))
-                        if (component != null && PrefabUtility.IsPartOfPrefabInstance(component))
-                            PrefabUtility.RecordPrefabInstancePropertyModifications(component);
-                if (!EditorSceneManager.SaveScene(scene, ScenePaths[index]))
-                    throw new InvalidOperationException("Could not save " + ScenePaths[index]);
-            }
-            EditorBuildSettings.scenes = ScenePaths.Select(p => new EditorBuildSettingsScene(p, true)).ToArray();
-            AssetDatabase.SaveAssets();
-            EditorSceneManager.OpenScene(ScenePaths[0], OpenSceneMode.Single);
+            throw new InvalidOperationException("Scenes are editor-owned. Open a saved scene from Eyes on the Light/장면 열기 and save with Ctrl+S. Code generation is disabled.");
         }
 
         public static void EnsureFolder(string path)
@@ -165,6 +113,12 @@ namespace EyesOnTheLight.EditorTools
             rig.origin.Camera.farClipPlane = 1200f;
             var cameraData = rig.origin.Camera.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing = true;
+            if (index == 0)
+            {
+                // Idyllic water uses DepthFade and Scene Color for its shoreline/refraction.
+                cameraData.requiresDepthOption = CameraOverrideOption.On;
+                cameraData.requiresColorOption = CameraOverrideOption.On;
+            }
             cameraData.volumeLayerMask = 1; // Generated global volumes are on Default.
             root.transform.position = Vector3.zero;
 
@@ -290,7 +244,7 @@ namespace EyesOnTheLight.EditorTools
             bool storm = index == 1 || index == 2;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = storm ? new Color(0.14f, 0.19f, 0.28f) : new Color(0.55f, 0.57f, 0.65f);
-            RenderSettings.skybox = palette.skyboxes[index];
+            RenderSettings.skybox = index == 0 ? IdyllicSkybox() : storm ? IdyllicStormSkybox() : IdyllicDawnSkybox();
             RenderSettings.fog = storm || index == 3;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = storm ? 0.0075f : 0.0035f;
@@ -302,6 +256,8 @@ namespace EyesOnTheLight.EditorTools
             sun.transform.rotation = Quaternion.Euler(index == 3 ? 10f : 35f, -35f, 0f);
             sun.shadows = LightShadows.Soft;
             RenderSettings.sun = sun;
+            if (index == 0) ConfigureIdyllicDaylight(sun);
+            if (index == 3) ConfigureIdyllicDawn();
             Renderer fallbackSky = null;
             if (RenderSettings.skybox == null)
             {
@@ -312,12 +268,12 @@ namespace EyesOnTheLight.EditorTools
                 sky.GetComponent<Renderer>().receiveShadows = false;
                 fallbackSky = sky.GetComponent<Renderer>();
             }
-            var water = Model(WaterModels[index], null, Vector3.zero, Vector3.zero, 1f, palette);
+            var water = index == 0 ? CreateS0Lake() : Model(WaterModels[index], null, Vector3.zero, Vector3.zero, 1f, palette);
             water.name = "Water (" + WaterModels[index] + ")";
             foreach (var renderer in water.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = ShadowCastingMode.Off;
             var volume = new GameObject("Global URP Volume").AddComponent<Volume>();
             volume.isGlobal = true;
-            volume.sharedProfile = palette.environment;
+            volume.sharedProfile = index == 0 ? S0EnvironmentProfile() : palette.environment;
             volume.weight = 1f;
 
             ParticleSystem rain = null;
@@ -353,6 +309,7 @@ namespace EyesOnTheLight.EditorTools
                 GameAudio.Clip(storm ? "storm_ambience_loop" : "calm_shore_loop"), false,
                 storm ? GameAudio.StormVolume : GameAudio.CalmVolume, true);
             weather.Configure(rain, ambience, sun);
+            if (index == 0) weather.calmLightIntensity = sun.intensity;
             weather.stormOnStart = storm;
             weather.calmAmbience = GameAudio.Clip("calm_shore_loop");
             weather.stormAmbience = GameAudio.Clip("storm_ambience_loop");
@@ -361,6 +318,8 @@ namespace EyesOnTheLight.EditorTools
 
         private static float ShoreHeight(GameObject shore, Vector3 position)
         {
+            var terrain = shore.GetComponent<Terrain>();
+            if (terrain != null) return terrain.SampleHeight(position) + terrain.transform.position.y;
             float height = float.NegativeInfinity;
             foreach (var filter in shore.GetComponentsInChildren<MeshFilter>())
             {
@@ -382,54 +341,45 @@ namespace EyesOnTheLight.EditorTools
         private static void CreateBoat(Rig rig, Subtitle subtitles, WeatherController weather, Palette palette)
         {
             var boat = new GameObject("Boat Root").transform;
-            Model("Boat_Storm", boat, Vector3.zero, Vector3.zero, 1f, palette);
-            CreateReefedRig(boat, palette);
+            boat.position = BoatStartPosition;
+            ValidateBoatLakeRoute(boat.position);
+            var hull = Child("Rocking Hull", boat, Vector3.zero).transform;
+            Model("Boat_Storm", hull, Vector3.zero, Vector3.zero, 1f, palette);
+            CreateReefedRig(hull, palette);
             // Stern floorboards: match the concept camera, with both rowers comfortably ahead.
             const float playerZ = -4.15f;
             rig.origin.transform.SetParent(boat, false);
             rig.origin.transform.localPosition = new Vector3(0f, 0.065f, playerZ);
-            boat.gameObject.AddComponent<BoatRocker>().boat = boat;
+            var rocker = boat.gameObject.AddComponent<BoatRocker>();
+            rocker.boat = hull;
+            rocker.stableRig = rig.origin.transform;
             var progress = boat.gameObject.AddComponent<BoatProgress>();
+            boat.gameObject.AddComponent<BoatTravel>().Configure(progress);
+            rocker.progress = progress;
+            var rowing = rig.origin.gameObject.AddComponent<SwingRowing>();
+            rowing.progress = progress;
+            rowing.trackingSpace = rig.origin.CameraFloorOffsetObject.transform;
+            rowing.leftHand = rig.left; rowing.rightHand = rig.right;
+            progress.rowing = rowing;
+            rowing.strokeAudio = GameAudio.Source(rowing.gameObject, GameAudio.Clip("oar_stroke"), true, GameAudio.ImpactVolume);
+            ConfigureBoatFollowers(boat, rig, weather, subtitles);
+            CreateBoatSpeedEffects(boat, progress);
+            CreateRhythmRingHud(boat, rig, rowing);
             CreateStormDecoration(boat, weather, palette);
-            // Pivot on the mast at head height; angle 0 is the boom's crossing over the player.
-            var boomRoot = Child("SwingingBoom Pivot", boat, new Vector3(0f, 1.72f, 1.77f));
-            // Retain the trigger's reach to the stern standing position.
-            boomRoot.transform.localScale = new Vector3(1f, 1f, 1.5f);
-            var boom = boomRoot.AddComponent<SwingingBoom>();
-            boom.boatProgress = progress;
-            boom.pose = rig.pose;
-            boom.pivot = boomRoot.transform;
-            boom.creak = GameAudio.Source(boomRoot, GameAudio.Clip("boom_creak"), true, GameAudio.WarningVolume);
-            boom.GetComponent<BoxCollider>().center = new Vector3(0f, 0.1f, -2.1f);
-            boom.GetComponent<BoxCollider>().size = new Vector3(0.35f, 0.4f, 4.2f);
-            boom.GetComponent<BoxCollider>().isTrigger = true;
-            boom.GetComponent<Rigidbody>().isKinematic = true;
-            boom.GetComponent<Rigidbody>().useGravity = false;
-            // The imported Boom combines the shaft, hanging sail and yard in ONE mesh.
-            // Replace its visual with a lit wooden spar; keep the collider and swing timing.
-            CreateBoomArt(boomRoot.transform, palette);
-            // Save the same off-centre resting pose used at runtime, without baking it into
-            // the swing's centre when Start configures the deserialized component again.
-            boom.useAuthoredRest = true;
-            // Cant the swing plane around the boat's longitudinal axis, never the camera.
-            // At yaw zero the shaft still crosses the stern at the original head height;
-            // at either waiting endpoint it slopes clearly away from the horizon.
-            boom.authoredRestEuler = new Vector3(0f, 0f, 14f);
-            boomRoot.transform.localRotation = Quaternion.Euler(boom.authoredRestEuler) * Quaternion.Euler(0f, -boom.swingAngle, 0f);
             for (int i = 0; i < 2; i++)
             {
                 // Bodies face +Z (the bow) in the FBX. Arms/oars stay in the boat frame,
                 // so turning the bodies requires no stroke sign inversion.
                 // Andrew is worried; James (S1_31/32, "It's a ghost!") is already afraid.
-                var disciple = Model(i == 0 ? "Disciple_L_Worried" : "Disciple_R_Afraid", boat, Vector3.zero, Vector3.zero, 1f, palette);
+                var disciple = Model(i == 0 ? "Disciple_L_Worried" : "Disciple_R_Afraid", hull, Vector3.zero, Vector3.zero, 1f, palette);
                 disciple.name = "Disciple Rower " + (i + 1);
                 var rower = disciple.AddComponent<DiscipleRower>();
                 rower.leftArm = Find(disciple.transform, "Arms");
                 rower.amplitude = 14f;
-                rower.phaseOffset = i * Mathf.PI;
-                CreateOar(i == 0 ? -1f : 1f, boat, progress, rig, palette, playerZ);
+                rower.rowing = rowing;
+                CreateOar(i == 0 ? -1f : 1f, hull, rowing, palette, playerZ);
             }
-            var lightRoot = CreateJesus(new Vector3(0f, 0f, LightRevealModel.StartDistance), palette, false);
+            var lightRoot = CreateJesus(boat.position + Vector3.forward * LightRevealModel.StartDistance, palette, false);
             ConfigureBoatReveal(lightRoot, palette);
             var interactable = lightRoot.AddComponent<XRSimpleInteractable>();
             var lightCollider = lightRoot.AddComponent<SphereCollider>();
@@ -441,10 +391,8 @@ namespace EyesOnTheLight.EditorTools
             if (ambientLightning != null) ambientLightning.storm = storm;
             var story = storm.gameObject.AddComponent<BoatStoryController>();
             story.progress = progress;
-            story.boom = boom;
             story.storm = storm;
             story.head = rig.head;
-            CreateBoatMissions(boat, rig, progress, storm, palette);
         }
 
         private static void CreateStormDecoration(Transform boat, WeatherController weather, Palette palette)
@@ -460,7 +408,7 @@ namespace EyesOnTheLight.EditorTools
                     renderer.shadowCastingMode = ShadowCastingMode.Off;
                     renderer.receiveShadows = false;
                 }
-                splash.AddComponent<SplashBurst>();
+                splash.AddComponent<SplashBurst>().progress = boat.GetComponent<BoatProgress>();
             }
         }
 
@@ -488,18 +436,14 @@ namespace EyesOnTheLight.EditorTools
             controller.ClearFlash();
         }
 
-        private static void CreateOar(float side, Transform boat, BoatProgress progress, Rig rig, Palette palette, float z)
+        private static void CreateOar(float side, Transform boat, SwingRowing rowing, Palette palette, float z)
         {
             var root = Child(side < 0f ? "Left Oar" : "Right Oar", boat, new Vector3(side * 0.8f, 1.2f, z));
             root.transform.localRotation = Quaternion.Euler(0f, side * 35f, 0f);
             var oar = root.AddComponent<Oar>();
-            oar.Configure(progress, boat, rig.origin.CameraFloorOffsetObject.transform);
-            root.GetComponent<BoxCollider>().size = new Vector3(0.18f, 0.15f, 2.1f);
+            oar.Configure(rowing, side);
             Primitive("Oar Shaft", PrimitiveType.Cube, root.transform, Vector3.zero, new Vector3(0.08f, 0.08f, 1.8f), palette.wood, false);
             Primitive("Oar Blade", PrimitiveType.Cube, root.transform, new Vector3(0f, 0f, 1f), new Vector3(0.32f, 0.09f, 0.55f), palette.wood, false);
-            var grab = root.GetComponent<XRGrabInteractable>();
-            grab.attachTransform = Child("Grip", root.transform, new Vector3(0f, 0f, -0.5f)).transform;
-            grab.throwOnDetach = false;
         }
 
         private static void CreateWalking(Rig rig, Palette palette)
@@ -516,7 +460,7 @@ namespace EyesOnTheLight.EditorTools
             rig.arm.walkScale = 0.8f; // About two minutes including winding and required encounter windows.
             // Open the bright, wide end toward the player, tapering toward Jesus. The former
             // player-facing tip disappeared between wave crests at 110 m; extend that end too.
-            // Keep it flat and slightly above the water; waves naturally break up the reflection.
+            // Keep the soft streak's level projection; its material draws over displaced crests.
             var streak = Primitive("Cream Water Reflection", PrimitiveType.Quad, target,
                 new Vector3(0f, -1.64f, -19f * beaconScale),
                 new Vector3(3f * beaconScale, 38f * beaconScale, 1f), palette.reflection, false);
@@ -549,6 +493,7 @@ namespace EyesOnTheLight.EditorTools
             var story = directorObject.AddComponent<WalkingStoryController>();
             story.director = director;
             director.story = story;
+            CreateFaithGaugeHud(rig, director);
             var effect = new GameObject("Hand of Light - OnRescued Effect").AddComponent<RescueHandEffect>();
             effect.head = rig.head;
             effect.handVisual = CreateHand(effect.transform, palette.glow);
@@ -560,7 +505,7 @@ namespace EyesOnTheLight.EditorTools
         {
             var root = new GameObject("Walking Scene Decoration").transform;
             // The wave spans ~17 m across its source X axis: yaw it along Z so the whole curl stays outside the lane.
-            Decor("WaveWall", new Vector3(-9f, 0f, 18f), new Vector3(0f, -90f, 0f), false);
+            CreateDecorativeStormWave(root);
             Decor("Barrel", new Vector3(6f, 0.12f, 12f), new Vector3(0f, 20f, 0f), true);
             Decor("Plank", new Vector3(-4f, 0.04f, 8f), new Vector3(0f, -25f, 0f), true);
 
@@ -591,6 +536,7 @@ namespace EyesOnTheLight.EditorTools
             panel.Configure(null, rig.head);
             var ending = new GameObject("EndingSequence").AddComponent<EndingSequence>();
             ending.Configure(null, rig.head, subtitles, panel, weather);
+            CreateIdyllicEnding(rig, jesus.transform);
         }
 
         private static GameObject CreateJesus(Vector3 position, Palette palette, bool reaching, float viewDistance = 60f)
@@ -778,13 +724,12 @@ namespace EyesOnTheLight.EditorTools
             palette.spray.SetFloat("_Cull", (float)CullMode.Off);
             palette.spray.SetFloat("_ZWrite", 0f);
             palette.spray.renderQueue = (int)RenderQueue.Transparent;
-            // RGB is already D9B27A-ish in the FBX. Tint multiplies *linear* albedo before lighting;
-            // (1.45,1,.56) warmed both sand and green foliage a second time. Keep every channel neutral.
-            // A sunlit horizontal D9B27A face is approximately CBAF85 sRGB with the S0 linear lights
-            // (ambient .55/.57/.65, sun .8/.88/1 at 35 degrees, SelfLight .25), before post-processing.
-            palette.shoreLowPoly = Material("S0 Warm Shore Vertex Color", "EyesOnTheLight/VertexColorLowPoly", Color.white);
-            palette.shoreLowPoly.CopyPropertiesFromMaterial(palette.lowPoly);
-            palette.shoreLowPoly.SetColor("_Tint", Color.white);
+            // S0 only: continuous world-space ground layers. Shared lowPoly
+            // remains unchanged for props, boat gameplay, and every S2/S3 renderer.
+            palette.shoreLowPoly = CreateIdyllicGroundMaterial();
+            palette.shoreBeach = CreateIdyllicGroundMaterial("S0 Idyllic Beach", 1);
+            palette.shoreRock = CreateIdyllicGroundMaterial("S0 Idyllic Rocks", 2);
+            palette.shorePath = CreateIdyllicGroundMaterial("S0 Idyllic Path", 3);
             palette.jesus = Material("Jesus Cream Vertex Color", "EyesOnTheLight/VertexColorLowPoly", Color.white);
             palette.jesus.CopyPropertiesFromMaterial(palette.lowPoly);
             palette.jesus.SetColor("_GlowTint", new Color(1.35f, 1.30f, 1.18f));
@@ -916,6 +861,10 @@ namespace EyesOnTheLight.EditorTools
             material.SetFloat("_DstBlend", (float)BlendMode.One);
             material.SetFloat("_Cull", (float)CullMode.Off);
             material.SetFloat("_ZWrite", 0f);
+            // The S2 reflection is a soft light overlay on the sea. Its old flat projection
+            // lies under Gerstner crests; draw it after opaque water without depth rejection.
+            // All other glow (including the halo/column behind WaveWall) keeps normal occlusion.
+            material.SetFloat("_ZTest", (float)(reflection ? CompareFunction.Always : CompareFunction.LessEqual));
             material.shaderKeywords = Array.Empty<string>();
             material.renderQueue = (int)RenderQueue.Transparent;
             return material;
@@ -959,7 +908,7 @@ namespace EyesOnTheLight.EditorTools
             art.barrel = Load("Barrel");
             art.mastFragment = Load("MastFragment");
             art.plank = Load("Plank");
-            art.waveWall = Load("WaveWall");
+            SaveStormWaveArt(art);
             art.lightning = Load("Lightning");
             EditorUtility.SetDirty(art);
         }

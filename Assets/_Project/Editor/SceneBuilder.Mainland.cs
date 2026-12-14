@@ -86,17 +86,12 @@ namespace EyesOnTheLight.EditorTools
                     details.Face(p, q, r, dirt); details.Face(q, s, r, dirt);
                 }
                 InlandBoundaryStones(walk.sand.sharedMesh, details, TrySurface);
+                // Consume the former tree scatter's three draws per anchor so the retained
+                // field stones and houses keep their deterministic positions. Idyllic trees
+                // supply all mainland foliage; never emit the old Box/Crown tree geometry.
                 for (int i = 0; i < 22; i++)
                 {
-                    float x = -23 - (float)random.NextDouble() * 78;
-                    float z = -48 + (float)random.NextDouble() * 94;
-                    Vector3 foot = Surface(new Vector3(x, 0, z));
-                    float size = 1.5f + (float)random.NextDouble() * 1.2f;
-                    details.Box(foot + Vector3.up * size * 0.55f, new Vector3(0.32f, size * 1.1f, 0.36f), MainlandColor("866144"));
-                    for (int crown = 0; crown < 3; crown++)
-                        details.Crown(foot + new Vector3((crown - 1) * size * 0.5f, size * (1.3f + 0.12f * (crown % 2)), 0),
-                            new Vector3(size * 0.85f, size * 0.7f, size * 0.8f),
-                            MainlandColor(crown == 1 ? "88A866" : "618153"));
+                    random.NextDouble(); random.NextDouble(); random.NextDouble();
                 }
                 for (int i = 0; i < 38; i++)
                 {
@@ -111,7 +106,16 @@ namespace EyesOnTheLight.EditorTools
                 House(new Vector3(-64, 0, -28), 0.85f);
                 if (ground.TriangleCount + details.TriangleCount >= 25000)
                     throw new InvalidOperationException("Combined mainland geometry exceeds the Quest triangle budget.");
-                SaveMainlandMesh(root.transform, "S0 Mainland Dressing", details, palette.shoreLowPoly);
+                var dressing = SaveMainlandMesh(root.transform, "S0 Mainland Dressing", details, palette.shoreRock);
+                var dressingMesh = dressing.GetComponent<MeshFilter>().sharedMesh;
+                // Keep the original combined vertex order: path first, boundary stones
+                // second. Only material slots change, so all border gameplay checks apply.
+                const int pathIndices = 48 * 6;
+                dressingMesh.subMeshCount = 2;
+                dressingMesh.SetTriangles(details.triangles.GetRange(0, pathIndices), 0);
+                dressingMesh.SetTriangles(details.triangles.GetRange(pathIndices, details.triangles.Count - pathIndices), 1);
+                dressing.GetComponent<MeshRenderer>().sharedMaterials = new[] { palette.shorePath, palette.shoreRock };
+                EditorUtility.SetDirty(dressingMesh);
                 // The rig already uses a 1200 m far plane. Warm, subtle haze softens the new
                 // horizon while the shared lit shader continues to respond to Sunset().
                 RenderSettings.fog = true;
@@ -223,6 +227,7 @@ namespace EyesOnTheLight.EditorTools
             mesh.Clear();
             mesh.SetVertices(data.vertices); mesh.SetColors(data.colors); mesh.SetTriangles(data.triangles, 0);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            if (name == "S0 Mainland Land") SmoothIdyllicGroundNormals(mesh);
             EditorUtility.SetDirty(mesh);
             return mesh;
         }

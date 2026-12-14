@@ -28,9 +28,14 @@ S0, S1 and S2 data are supplied. Each scene owns its services and once-memory; t
 is no persistent story singleton. SceneBuilder wires `BoatStoryController` in S1 and
 `WalkingStoryController` in S2. Rebuild the generated scenes with BuildAll after code changes.
 
-S1 gates `RowingModel.Paused` (including XR pulls and boom penalties), `SwingingBoom.Paused`
-and the StormEvents clock through dialogue open/close callbacks. Light revelation stops rowing
-and plays S1_30–S1_35; completing that sequence unlocks T3 and selecting the light plays
+S1 gates `BoatSpeedModel.Paused`, swing sampling, visual oars/arms and the 120-second
+StormEvents clock through dialogue open/close callbacks. BoatTravel translates Boat Root
+from (0, 0, -100) along +Z by BoatProgress.Distance over a 160 m route. Only the Rocking Hull
+child tilts; the XR rig remains level. Goal/timeout cuts rowing thrust and glides to rest in
+two unpaused seconds; dialogue freezes that glide too. Rain, spray, audio and the hull mask
+follow the boat. Speed drives bow/side foam and a wind_gust loop. The light is anchored to
+the boat's position when rowing ends, fades at 120 m, then approaches to 28 m
+before playing S1_30–S1_35; completing that sequence unlocks T3 and selecting the light plays
 S1_37. Its completion transitions to S2. BoatProgress owns the active rowing run timer.
 
 S2 pauses gauge, sink, locomotion, spawner and director before the opening. Only the opening's
@@ -192,15 +197,17 @@ of Unity. Task 17 source-check artifacts, the standalone model runner and supple
 font-metric checks of all 132 localized lines and 44 hints are in `Temp/Task17SourceCheck`.
 Rendering and full EditMode/PlayMode execution remain orchestrator checks.
 
-## Boat missions and audio (Task 16)
+## S1 rowing and audio
 
-Both S1 language resources now include S1_40-42, S1_50-52, T1b and T1c, exactly matching
-the approved scripts. RollingBarrel and BalanceController use the shared rowing pause
-state, so the opening dialogue and light reveal pause their clocks, motion and interaction.
-First barrel/block/hit and balance start/splash/success use BarkOnce; first barrel
-resolution completes T1c and twelve cumulative safe seconds complete T1b. The barrel is
-secured during balance to avoid conflicting lean cues. The light reveal clears
-both hints along with the existing rowing/boom hints.
+S1 is a rowing-only mission. Swing both tracked controllers fore/aft in the rig's tracking
+space, or hold R in desktop mode, including release players. A 0.4-second time-weighted
+mean absolute Z speed maps 0.2–1.4 m/s to hand power; one hand contributes up to 70%,
+both up to 100%. Visual oars and disciples share the same power-driven stroke phase.
+The oar_stroke sound is limited to one per 0.7 seconds. T1 switches its full instruction
+between VR and desktop; reaching 10% completes it. S1_10/11/12 still fire at 25/50/75%.
+S1_13 warns after six unpaused seconds below 0.5 m/s after the opening ends.
+Rowing completion or 120 unpaused seconds starts the existing light reveal. Arrival,
+T3, ray/trigger or desktop L/click selection, S1_37 and the S2 transition remain unchanged.
 
 Dialogue page advances, promoted hints and completed quests use GameAudio's 2D UI cues.
 No cue repeats merely because text is repaginated or relocalized. Gameplay tuning,

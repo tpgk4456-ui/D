@@ -1,27 +1,27 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace EyesOnTheLight.Boat
 {
-    /// <summary>One shared rowing model and headwind clock for every oar on the boat.</summary>
+    /// <summary>Owns speed and distance; BoatTravel consumes distance after simulation.</summary>
     public sealed class BoatProgress : MonoBehaviour
     {
-        public bool allowKeyboardDebug = true;
-        public RowingModel Model { get; private set; } = new RowingModel();
+        public SwingRowing rowing;
+        public BoatSpeedModel Model { get; private set; } = new BoatSpeedModel();
         public float Progress => Model.Progress;
-        public event System.Action<float, bool> OnHeadwindStep;
-        private float previousProgress;
+        public float Speed => Model.Speed;
+        public float Distance => Model.Distance;
+        public event System.Action<float> OnRowingStep;
 
-        public void Init(RowingModel model = null) => Model = model ?? new RowingModel();
-        private void Update() => Step(Time.deltaTime, allowKeyboardDebug && Keyboard.current != null
-            && Keyboard.current.rKey.isPressed);
-        public void Step(float dt, bool keyboardDebug = false)
+        public void Init(BoatSpeedModel model = null) => Model = model ?? new BoatSpeedModel();
+        private void Update() => Step(Time.deltaTime, rowing != null ? rowing.StrokePower : 0f);
+        public void Step(float dt, float strokePower = 0f)
         {
-            if (Model.Paused) return;
-            Model.Tick(dt, 0f, keyboardDebug);
+            if (Model.Paused || dt <= 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            Model.Tick(dt, strokePower);
+            // The reveal glide is visual motion; it must not extend the mission timer or barks.
+            if (Model.RowingStopped) return;
             Obstacles.RunStats.Current.Tick(dt);
-            OnHeadwindStep?.Invoke(dt, Progress <= previousProgress && !keyboardDebug);
-            previousProgress = Progress;
+            OnRowingStep?.Invoke(dt);
         }
     }
 }

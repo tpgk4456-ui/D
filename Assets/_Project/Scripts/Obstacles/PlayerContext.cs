@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using UnityEngine.XR;
+using EyesOnTheLight.Flow;
 
 namespace EyesOnTheLight.Obstacles
 {
@@ -14,6 +16,38 @@ namespace EyesOnTheLight.Obstacles
         public BodyPoseDetector pose;
         public SinkRescueController sinkController;
         public Transform lightTarget;
+
+        public Vector3 ToLocal(Vector3 point) => TrackingSpace != null ? TrackingSpace.InverseTransformPoint(point) : point;
+        public Vector3 ToWorld(Vector3 point) => TrackingSpace != null ? TrackingSpace.TransformPoint(point) : point;
+
+        public PoseSample Capture(float time, float previousLean, float dt)
+        {
+            if (pose != null) pose.Refresh();
+            bool synthetic = DesktopMode.IsActive || !Application.isPlaying || !XRSettings.enabled;
+            Vector3 headPosition = head != null ? ToLocal(head.position) : Vector3.zero;
+            Quaternion inverse = TrackingSpace != null ? Quaternion.Inverse(TrackingSpace.rotation) : Quaternion.identity;
+            return new PoseSample
+            {
+                time = time, head = headPosition,
+                rigPosition = TrackingSpace != null ? TrackingSpace.position : Vector3.zero,
+                left = leftHand != null ? ToLocal(leftHand.position) : Vector3.zero,
+                right = rightHand != null ? ToLocal(rightHand.position) : Vector3.zero,
+                headRotation = head != null ? inverse * head.rotation : Quaternion.identity,
+                leftRotation = leftHand != null ? inverse * leftHand.rotation : Quaternion.identity,
+                rightRotation = rightHand != null ? inverse * rightHand.rotation : Quaternion.identity,
+                headTracked = head != null && (synthetic || Tracked(XRNode.Head)),
+                leftTracked = leftHand != null && (synthetic || Tracked(XRNode.LeftHand)),
+                rightTracked = rightHand != null && (synthetic || Tracked(XRNode.RightHand)),
+                lean = PoseHistory.SmoothLean(previousLean, headPosition.x - (pose != null ? pose.CenterX : 0f), dt),
+                desktopDuck = DesktopMode.IsActive && pose != null && pose.IsDucking
+            };
+        }
+
+        private static bool Tracked(XRNode node)
+        {
+            var device = InputDevices.GetDeviceAtXRNode(node);
+            return device.isValid && device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked;
+        }
 
         public Vector3 Forward
         {

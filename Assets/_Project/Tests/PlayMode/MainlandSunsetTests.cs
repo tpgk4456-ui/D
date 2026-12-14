@@ -17,20 +17,11 @@ namespace EyesOnTheLight.Tests
             yield return SceneManager.LoadSceneAsync(SceneNames.S0_Lakeshore);
             yield return null;
             var shore = Object.FindAnyObjectByType<ShoreSceneController>();
-            var land = GameObject.Find("S0 Mainland Terrain");
-            Assert.That(land, Is.Not.Null);
-            var filters = land.GetComponentsInChildren<MeshFilter>();
-            Assert.That(filters, Has.Length.EqualTo(2));
-            var materials = new Material[filters.Length];
-            var meshes = new Mesh[filters.Length];
-            // EditMode checks the source vertex colours/alpha. In PlayMode these filters
-            // can reference an unreadable static batch, so only inspect rendering state.
-            for (int i = 0; i < filters.Length; i++)
-            {
-                materials[i] = filters[i].GetComponent<Renderer>().sharedMaterial;
-                meshes[i] = filters[i].sharedMesh;
-                Assert.That(materials[i].shader.name, Is.EqualTo("EyesOnTheLight/VertexColorLowPoly"));
-            }
+            var terrain = Object.FindAnyObjectByType<Terrain>();
+            Assert.That(terrain, Is.Not.Null);
+            var data = terrain.terrainData;
+            var material = terrain.materialTemplate;
+            Assert.That(material.shader.name, Is.EqualTo("Universal Render Pipeline/Terrain/Lit"));
             bool fastTransitions = DebugSceneControls.FastTransitions;
             float timeScale = Time.timeScale;
             try
@@ -43,13 +34,9 @@ namespace EyesOnTheLight.Tests
                 Assert.That(shore.sun.color.r, Is.GreaterThan(shore.sun.color.b + 0.4f));
                 Assert.That(RenderSettings.ambientLight.r, Is.GreaterThan(RenderSettings.ambientLight.b));
                 Assert.That(RenderSettings.fog, Is.True);
-                for (int i = 0; i < filters.Length; i++)
-                {
-                    Assert.That(filters[i].sharedMesh, Is.SameAs(meshes[i]), "Sunset keeps the mainland geometry");
-                    Assert.That(filters[i].GetComponent<Renderer>().sharedMaterial, Is.SameAs(materials[i]),
-                        "Sunset keeps the lit mainland material");
-                    Assert.That(filters[i].GetComponent<Renderer>().enabled, Is.True);
-                }
+                Assert.That(terrain.terrainData, Is.SameAs(data), "Sunset keeps hand-sculpted terrain");
+                Assert.That(terrain.materialTemplate, Is.SameAs(material), "Sunset keeps the lit terrain material");
+                Assert.That(terrain.enabled && terrain.drawHeightmap, Is.True);
                 // Exercise the real desktop/room-scale walk boundary with the new terrain present.
                 var inland = new Vector3(-50, shore.origin.position.y, 2);
                 Assert.That(shore.walkArea.TryGround(inland, out _), Is.False);

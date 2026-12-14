@@ -91,25 +91,7 @@
     {
       "id": "S1_13",
       "speaker": "james",
-      "text": "We're slipping back! Pull harder!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_20",
-      "speaker": "james",
-      "text": "The boom's swinging back! Heads down!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_21",
-      "speaker": "peter",
-      "text": "Whew — nearly lost my hair.",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_22",
-      "speaker": "andrew",
-      "text": "Brother! Are you all right? Watch your head!",
+      "text": "We're losing speed — keep rowing!",
       "mode": "bark"
     },
     {
@@ -159,74 +141,20 @@
       "speaker": "jesus",
       "text": "Come! (Matthew 14:29)",
       "mode": "dialogue"
-    },
-    {
-      "id": "S1_40",
-      "speaker": "james",
-      "text": "Barrel loose! Look out!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_41",
-      "speaker": "peter",
-      "text": "Got it! Stay put.",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_42",
-      "speaker": "andrew",
-      "text": "Brother, watch your feet!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_50",
-      "speaker": "andrew",
-      "text": "Big waves! Lean against the tilt and keep us level!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_51",
-      "speaker": "james",
-      "text": "Water over the side! Steady her - our oars are slowing!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_52",
-      "speaker": "peter",
-      "text": "Steady again! Back to the oars!",
-      "mode": "bark"
     }
   ],
   "hints": [
     {
       "id": "T1",
-      "text": "Grab the oar with both grips and pull it toward you, hard.",
-      "desktop": "R",
-      "icon": "grip"
-    },
-    {
-      "id": "T2",
-      "text": "When you hear the creak, the boom sweeps across at head height. Bend your knees and duck.",
-      "desktop": "Ctrl",
-      "icon": "button"
+      "text": "Swing both controllers forward and back to row.",
+      "desktop": "Tap R when the rings meet.",
+      "icon": "body"
     },
     {
       "id": "T3",
       "text": "Point at the approaching light and pull the trigger.",
       "desktop": "L or click the light",
       "icon": "trigger"
-    },
-    {
-      "id": "T1b",
-      "text": "Lean opposite the tilt. Keep the marker in the safe zone for a total of 12 seconds as the waves grow. A splash only slows rowing briefly.",
-      "desktop": "Q / E",
-      "icon": "body"
-    },
-    {
-      "id": "T1c",
-      "text": "When the boat tilts, a barrel rolls toward you. Step aside or block it with your hand.",
-      "desktop": "Q / E or click",
-      "icon": "grip"
     }
   ]
 }

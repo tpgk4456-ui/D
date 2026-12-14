@@ -31,6 +31,9 @@ namespace EyesOnTheLight.Obstacles
         private int nextEntry;
         private RunStats stats;
         private bool ownsStats;
+        private ObstacleBase actionObstacle;
+        private float actionGap;
+        private float spawnGap;
         private Vector3 walkStart, walkForward;
         private float walkLength;
         private sealed class RequiredEncounter
@@ -85,6 +88,9 @@ namespace EyesOnTheLight.Obstacles
             AddHand(player.leftHand);
             AddHand(player.rightHand);
             ownsStats = resetStats;
+            actionObstacle = null;
+            actionGap = 0f;
+            spawnGap = 0f;
             stats = resetStats ? RunStats.Reset(player.sinkController) : RunStats.Current;
             if (!resetStats) stats.AttachSink(player.sinkController);
             IsPlaying = true;
@@ -95,6 +101,13 @@ namespace EyesOnTheLight.Obstacles
         public void Step(float dt)
         {
             if (Paused || !IsPlaying || dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            actionGap = Mathf.Max(0f, actionGap - dt);
+            spawnGap = Mathf.Max(0f, spawnGap - dt);
+            if (actionObstacle != null && (actionObstacle.IsResolved || actionObstacle.IsComplete))
+            {
+                actionObstacle = null;
+                actionGap = ObstacleJudge.MinimumGap;
+            }
             ResolveRequired();
             CleanupCompleted();
             if (UsesWalkProgress) { StepProgress(dt); return; }
@@ -143,6 +156,7 @@ namespace EyesOnTheLight.Obstacles
                 ObstacleEntry entry = scheduled[i];
                 bool progressDue = entry.required && WalkProgress * walkLength + 0.001f >= TriggerDistance(entry);
                 if (entry.time > sectionElapsed + 0.000001d && !progressDue) { i++; continue; }
+                if (!CanSpawn(entry)) { i++; continue; }
                 scheduled.RemoveAt(i);
                 Spawn(entry);
             }
@@ -175,10 +189,17 @@ namespace EyesOnTheLight.Obstacles
         {
             ObstacleBase obstacle = ObstacleFactory.Create(entry.type, player, entry.side, entry.parameters);
             active.Add(obstacle);
+            spawnGap = ObstacleJudge.MinimumGap;
+            if (entry.type != ObstacleType.FloatingDebris) actionObstacle = obstacle;
             if (UsesWalkProgress && entry.required)
                 required.Add(new RequiredEncounter { entry = entry, obstacle = obstacle,
                     stopDistance = Vector3.Dot(player.head.position - walkStart, walkForward) });
         }
+
+        // Timed patterns and distance-triggered lessons can become due in the same frame.
+        // Finish the current action window, then leave a recovery gap before another warning.
+        private bool CanSpawn(ObstacleEntry entry) => spawnGap <= 0f
+            && (entry.type == ObstacleType.FloatingDebris || (actionObstacle == null && actionGap <= 0f));
 
         private static void Validate(StageSection section)
         {
@@ -220,6 +241,7 @@ namespace EyesOnTheLight.Obstacles
             while (nextEntry < scheduled.Count && scheduled[nextEntry].time <= sectionElapsed + 0.000001d)
             {
                 ObstacleEntry entry = scheduled[nextEntry++];
+                if (!CanSpawn(entry)) { nextEntry--; break; }
                 Spawn(entry);
             }
         }
@@ -247,6 +269,8 @@ namespace EyesOnTheLight.Obstacles
 
         private void ClearObstacles()
         {
+            if (actionObstacle != null) actionGap = Mathf.Max(actionGap, ObstacleJudge.MinimumGap);
+            actionObstacle = null;
             foreach (ObstacleBase obstacle in active)
             {
                 if (obstacle == null) continue;

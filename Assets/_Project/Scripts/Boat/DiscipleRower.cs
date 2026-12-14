@@ -4,42 +4,28 @@ namespace EyesOnTheLight.Boat
 {
     public sealed class DiscipleRower : MonoBehaviour
     {
-        public Transform leftArm;
-        public Transform rightArm;
+        public SwingRowing rowing;
+        public Transform leftArm, rightArm;
         public float amplitude = 30f;
-        public float cyclesPerSecond = 0.6f;
-        public float phaseOffset;
-        private Quaternion leftRest;
-        private Quaternion rightRest;
-        private float elapsed;
+        private Quaternion leftRest, rightRest;
         private bool configured;
-
-        public void Configure(Transform left, Transform right, float degrees = 30f, float rate = 0.6f, float phase = 0f)
+        public void Configure(Transform left, Transform right, SwingRowing source, float degrees = 30f)
         {
-            Restore();
-            leftArm = left;
-            rightArm = right;
+            Restore(); leftArm = left; rightArm = right; rowing = source;
             amplitude = Mathf.Max(0f, degrees);
-            cyclesPerSecond = Mathf.Max(0f, rate);
-            phaseOffset = phase;
             leftRest = left != null ? left.localRotation : Quaternion.identity;
             rightRest = right != null ? right.localRotation : Quaternion.identity;
-            elapsed = 0f;
             configured = true;
         }
-
-        private void Start()
-        { if (!configured) Configure(leftArm, rightArm, amplitude, cyclesPerSecond, phaseOffset); }
-        private void Update() => Step(Time.deltaTime);
-        public void Step(float dt)
+        private void Start() { if (!configured) Configure(leftArm, rightArm, rowing, amplitude); }
+        private void LateUpdate() => ApplyStroke();
+        public void ApplyStroke()
         {
-            if (!configured || dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
-            elapsed += dt;
-            float angle = Mathf.Sin(elapsed * cyclesPerSecond * Mathf.PI * 2f + phaseOffset) * amplitude;
+            if (!configured || rowing == null || rowing.Paused) return;
+            float angle = Mathf.Cos(rowing.StrokePhase) * amplitude;
             if (leftArm != null) leftArm.localRotation = leftRest * Quaternion.Euler(angle, 0f, 0f);
             if (rightArm != null) rightArm.localRotation = rightRest * Quaternion.Euler(angle, 0f, 0f);
         }
-
         private void Restore()
         {
             if (!configured) return;

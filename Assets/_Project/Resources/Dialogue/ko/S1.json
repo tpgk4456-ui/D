@@ -91,25 +91,7 @@
     {
       "id": "S1_13",
       "speaker": "james",
-      "text": "밀린다, 밀려! 더 세게 당겨!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_20",
-      "speaker": "james",
-      "text": "붐이 돌아온다! 고개 숙여!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_21",
-      "speaker": "peter",
-      "text": "휴, 머리털 날아갈 뻔했네.",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_22",
-      "speaker": "andrew",
-      "text": "형님! 괜찮아요? 머리 조심해요!",
+      "text": "배가 멈추고 있어! 계속 저어!",
       "mode": "bark"
     },
     {
@@ -159,74 +141,20 @@
       "speaker": "jesus",
       "text": "오라 (마 14:29)",
       "mode": "dialogue"
-    },
-    {
-      "id": "S1_40",
-      "speaker": "james",
-      "text": "통이 굴러온다! 비켜!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_41",
-      "speaker": "peter",
-      "text": "잡았다! 얌전히 있어라.",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_42",
-      "speaker": "andrew",
-      "text": "형님, 발 조심해요!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_50",
-      "speaker": "andrew",
-      "text": "큰 파도예요! 기울어진 반대쪽으로 몸을 옮겨 균형을 잡아요!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_51",
-      "speaker": "james",
-      "text": "물이 튀어 들어와! 균형을 잡아, 노가 무거워졌어!",
-      "mode": "bark"
-    },
-    {
-      "id": "S1_52",
-      "speaker": "peter",
-      "text": "다시 안정됐어! 이제 노를 젓자!",
-      "mode": "bark"
     }
   ],
   "hints": [
     {
       "id": "T1",
-      "text": "양손 그립으로 노를 잡고, 몸 쪽으로 크게 당기세요",
-      "desktop": "R",
-      "icon": "grip"
-    },
-    {
-      "id": "T2",
-      "text": "삐걱 소리가 나면 돛대 가로대가 머리 높이로 지나가요. 무릎을 굽혀 몸을 숙이세요",
-      "desktop": "Ctrl",
-      "icon": "button"
+      "text": "양손 컨트롤러를 앞뒤로 흔들어 노를 저으세요.",
+      "desktop": "원이 겹칠 때 R을 누르세요.",
+      "icon": "body"
     },
     {
       "id": "T3",
       "text": "다가온 빛을 가리키고 트리거를 당기세요",
       "desktop": "L 또는 빛 클릭",
       "icon": "trigger"
-    },
-    {
-      "id": "T1c",
-      "text": "배가 기울면 통이 굴러와요. 옆으로 비키거나 손으로 막으세요",
-      "desktop": "Q / E 또는 클릭",
-      "icon": "grip"
-    },
-    {
-      "id": "T1b",
-      "text": "배가 기울어진 반대쪽으로 몸을 살짝 옮기세요. 세 단계로 커지는 파도 속에서 표시를 안전 구간에 누적 12초 유지하세요. 물이 튀면 노젓기가 잠시 느려져요.",
-      "desktop": "Q / E",
-      "icon": "body"
     }
   ]
 }

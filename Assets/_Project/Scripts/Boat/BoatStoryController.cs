@@ -8,12 +8,11 @@ namespace EyesOnTheLight.Boat
     public sealed class BoatStoryController : MonoBehaviour
     {
         public BoatProgress progress;
-        public SwingingBoom boom;
         public StormEvents storm;
         public Transform head;
         public StoryDirector Story { get; private set; }
-        private float pushedBackTime, selectionTime;
-        private bool warned;
+        private float idleTime, selectionTime;
+        private bool openingEnded;
 
         private void Start()
         {
@@ -25,21 +24,18 @@ namespace EyesOnTheLight.Boat
             storm.OnLightChosen += Choose;
             storm.OnWaitingForSelection += Waiting;
             progress.Model.OnProgressChanged += ProgressChanged;
-            progress.OnHeadwindStep += Headwind;
-            boom.OnWarning += Warning;
-            boom.OnDodged += Dodge;
-            boom.OnHit += Hit;
+            progress.OnRowingStep += RowingStep;
             Story.Dialogue.OnOpened += Pause;
             Story.Dialogue.OnClosed += Resume;
             Story.PlaySequence(new[] { "S1_01", "S1_02", "S1_03", "S1_04", "S1_05", "S1_06" },
-                () => Story.Hints.ShowOnce("T1"));
+                () => { openingEnded = true; Story.Hints.ShowOnce("T1"); });
         }
 
         private void Pause() { storm.RevealPaused = true; SetPaused(true); }
-        private void Resume() { storm.RevealPaused = false; SetPaused(storm.LightRevealed); }
+        private void Resume() { storm.RevealPaused = false; SetPaused(false); }
         private void SetPaused(bool paused)
         {
-            progress.Model.Paused = boom.Paused = paused;
+            progress.Model.Paused = paused;
             storm.Paused = paused;
         }
         private void ProgressChanged(float value)
@@ -50,31 +46,17 @@ namespace EyesOnTheLight.Boat
             if (value >= 0.5f) Story.BarkOnce("S1_11");
             if (value >= 0.75f) Story.BarkOnce("S1_12");
         }
-        private void Headwind(float dt, bool pushedBack)
+        private void RowingStep(float dt)
         {
-            pushedBackTime = pushedBack ? pushedBackTime + dt : 0f;
-            if (pushedBackTime > 5f) Story.BarkOnce("S1_13");
+            if (!openingEnded || storm.LightRevealed || progress.Model.HasReachedGoal) return;
+            idleTime = progress.Speed < 0.5f ? idleTime + dt : 0f;
+            if (idleTime >= 6f) Story.BarkOnce("S1_13");
         }
-        private void Warning()
-        {
-            if (!warned)
-            {
-                warned = true;
-                Story.Bark("S1_20");
-                Story.Hints.ShowOnce("T2");
-            }
-            else if (Random.Range(0, 3) == 0) Story.Bark("S1_20");
-        }
-        private void Dodge() { Story.BarkOnce("S1_21"); Story.CompleteHint("T2"); }
-        private void Hit() { Story.BarkOnce("S1_22"); Story.CompleteHint("T2"); }
         private void Reveal()
         {
-            SetPaused(true);
-            foreach (var rower in FindObjectsByType<DiscipleRower>()) rower.enabled = false;
+            // StormEvents has disabled thrust. Keep integrating its two-second glide.
+            SetPaused(Story.Dialogue.IsOpen);
             Story.CompleteHint("T1");
-            Story.CompleteHint("T2");
-            Story.CompleteHint("T1b");
-            Story.CompleteHint("T1c");
         }
         private void Arrived()
         {
@@ -103,8 +85,7 @@ namespace EyesOnTheLight.Boat
                 storm.OnLightChosen -= Choose;
                 storm.OnWaitingForSelection -= Waiting;
             }
-            if (progress != null) { progress.Model.OnProgressChanged -= ProgressChanged; progress.OnHeadwindStep -= Headwind; }
-            if (boom != null) { boom.OnWarning -= Warning; boom.OnDodged -= Dodge; boom.OnHit -= Hit; }
+            if (progress != null) { progress.Model.OnProgressChanged -= ProgressChanged; progress.OnRowingStep -= RowingStep; }
             if (Story == null) return;
             Story.Dialogue.OnOpened -= Pause;
             Story.Dialogue.OnClosed -= Resume;

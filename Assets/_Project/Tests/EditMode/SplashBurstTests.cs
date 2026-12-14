@@ -1,4 +1,5 @@
 using EyesOnTheLight.Flow;
+using EyesOnTheLight.Boat;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -6,6 +7,35 @@ namespace EyesOnTheLight.Tests
 {
     public sealed class SplashBurstTests
     {
+        [Test]
+        public void BoatSprayGainIsZeroAtRestScalesWithSpeedAndMutesDuringDialogue()
+        {
+            var root = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var material = new Material(Shader.Find("EyesOnTheLight/VertexColorSpray"));
+            try
+            {
+                material.SetColor("_BaseColor", new Color(1f, 1f, 1f, 0.75f));
+                var renderer = root.GetComponent<Renderer>(); renderer.sharedMaterial = material;
+                var progress = root.AddComponent<BoatProgress>();
+                var burst = root.AddComponent<SplashBurst>(); burst.progress = progress;
+                var block = new MaterialPropertyBlock();
+                burst.ShowPeak(); renderer.GetPropertyBlock(block);
+                Assert.That(block.GetColor("_BaseColor").a, Is.Zero);
+                progress.Step(0.5f, 1f); burst.ShowPeak(); renderer.GetPropertyBlock(block);
+                float slow = block.GetColor("_BaseColor").a;
+                Assert.That(slow, Is.GreaterThan(0f));
+                progress.Step(3f, 1f); burst.ShowPeak(); renderer.GetPropertyBlock(block);
+                Assert.That(block.GetColor("_BaseColor").a, Is.GreaterThan(slow));
+                progress.Model.Paused = true; burst.Step(10f); renderer.GetPropertyBlock(block);
+                Assert.That(block.GetColor("_BaseColor").a, Is.Zero);
+                progress.Model.Paused = false; progress.Model.BeginCoast(); progress.Step(2.02f);
+                burst.ShowPeak(); renderer.GetPropertyBlock(block);
+                Assert.That(block.GetColor("_BaseColor").a, Is.Zero);
+                Assert.That(material.GetColor("_BaseColor").a, Is.EqualTo(0.75f));
+            }
+            finally { Object.DestroyImmediate(root); Object.DestroyImmediate(material); }
+        }
+
         [Test]
         public void BurstGrowsFallsFadesPausesAndRepeatsWithoutChangingSharedMaterial()
         {

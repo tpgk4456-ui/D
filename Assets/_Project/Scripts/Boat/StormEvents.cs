@@ -10,14 +10,12 @@ namespace EyesOnTheLight.Boat
     public sealed class StormEvents : MonoBehaviour
     {
         public BoatProgress boatProgress;
-        public BalanceController balance;
         public Transform boat;
         public Subtitle subtitle;
         public SceneFlow flow;
         public WeatherController weather;
-        public float timeout = 90f;
+        public float timeout = 120f;
         public float invitationDuration = 1f;
-        public bool allowKeyboardDebug = true;
         public bool LightRevealed { get; private set; }
         public bool CanChooseLight { get; private set; }
         public bool Paused { get; set; }
@@ -100,7 +98,7 @@ namespace EyesOnTheLight.Boat
         private void Update()
         {
             Step(Time.deltaTime);
-            if (allowKeyboardDebug && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame)
+            if (DesktopMode.IsActive && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame)
                 ChooseLight();
         }
 
@@ -120,8 +118,7 @@ namespace EyesOnTheLight.Boat
             }
             if (!LightRevealed && Paused) return;
             if (!LightRevealed) elapsed += dt;
-            if (!LightRevealed && ((boatProgress != null && boatProgress.Model.HasReachedGoal
-                && (balance == null || balance.Model.Completed)) || elapsed >= timeout))
+            if (!LightRevealed && ((boatProgress != null && boatProgress.Model.HasReachedGoal) || elapsed >= timeout))
             { RevealLight(); return; }
             if (CanChooseLight) { OnWaitingForSelection?.Invoke(dt); return; }
             if (!LightRevealed) return;
@@ -156,6 +153,9 @@ namespace EyesOnTheLight.Boat
         private void RevealLight()
         {
             LightRevealed = true;
+            boatProgress?.Model.BeginCoast();
+            // Reveal may run before LateUpdate; anchor it to this frame's actual travelled position.
+            boatProgress?.GetComponent<BoatTravel>()?.Apply();
             Vector3 origin = boat != null ? boat.position : transform.position;
             Vector3 forward = Vector3.ProjectOnPlane(boat != null ? boat.forward : transform.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;

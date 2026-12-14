@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &8483694616241410570
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -6652725513331149018, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c0ce2da29d3e7a74bb4d432628336cd0, type: 2}
+    - target: {fileID: 919132149155446097, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: m_Name
+      value: Disciple_Rower_1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1525539152500033246, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c0ce2da29d3e7a74bb4d432628336cd0, type: 2}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4309478637661319024}
+  m_SourcePrefab: {fileID: 100100000, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+--- !u!4 &2506123450440829854 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6303818255995492756, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+  m_PrefabInstance: {fileID: 8483694616241410570}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &8754235301397507931 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+  m_PrefabInstance: {fileID: 8483694616241410570}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4309478637661319024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8754235301397507931}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eec65503defe8c64ca33141b4caa3e3a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Boat.DiscipleRower
+  rowing: {fileID: 0}
+  leftArm: {fileID: 2506123450440829854}
+  rightArm: {fileID: 0}
+  amplitude: 14

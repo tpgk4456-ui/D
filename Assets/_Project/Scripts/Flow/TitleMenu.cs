@@ -59,20 +59,31 @@ namespace EyesOnTheLight.Flow
                 group = MenuCanvas.gameObject.AddComponent<CanvasGroup>();
                 // XRI's tracked raycaster handles controllers; this handles free mouse clicks.
                 MenuCanvas.gameObject.AddComponent<GraphicRaycaster>();
-                WarmPanel.Create(MenuCanvas.transform, "Gold Edge", Vector2.zero, new Vector2(1700, 1020), WarmPanel.Gold);
-                WarmPanel.Create(MenuCanvas.transform, "Translucent Inset", Vector2.zero, new Vector2(1696, 1016), WarmPanel.Dark);
+                RoundedPanel.Create(MenuCanvas.transform, "Ivory Panel", Vector2.zero, new Vector2(1700, 1020), IdyllicTitleStyle.Ivory);
+                // Hollow rings leave the ivory genuinely translucent over the scenery.
+                RoundedPanel.Create(MenuCanvas.transform, "Leaf Border", Vector2.zero, new Vector2(1700, 1020),
+                    IdyllicTitleStyle.Border, 48f, 6f);
+                RoundedPanel.Create(MenuCanvas.transform, "Inner Highlight", Vector2.zero, new Vector2(1684, 1004),
+                    IdyllicTitleStyle.InnerHighlight, 40f, 2f);
+                CreateDecorations();
                 var title = WorldSpaceUI.CreateText(MenuCanvas.transform, "Title", "Eyes on the Light",
                     new Vector2(0, 325), new Vector2(1620, 240), 144, font);
-                title.color = WarmPanel.Gold;
+                title.color = IdyllicTitleStyle.Forest;
+                var glow = title.gameObject.AddComponent<Shadow>();
+                glow.effectColor = IdyllicTitleStyle.TitleGlow;
+                glow.effectDistance = new Vector2(2f, -3f);
                 koreanTitle = WorldSpaceUI.CreateText(MenuCanvas.transform, "Korean Title", "",
                     new Vector2(0, 155), new Vector2(1520, 104), 64, font);
+                koreanTitle.color = IdyllicTitleStyle.Moss;
                 reference = WorldSpaceUI.CreateText(MenuCanvas.transform, "Scripture", "",
                     new Vector2(0, 60), new Vector2(1520, 88), 52, font);
+                reference.color = IdyllicTitleStyle.Moss;
                 EnglishButton = CreateButton("English", new Vector2(-290, -105), new Vector2(540, 176), font);
                 KoreanButton = CreateButton("한국어", new Vector2(290, -105), new Vector2(540, 176), font);
                 StartButton = CreateButton("", new Vector2(0, -310), new Vector2(1120, 176), font);
                 controls = WorldSpaceUI.CreateText(MenuCanvas.transform, "Controls", "",
                     new Vector2(0, -450), new Vector2(1520, 76), 44, font);
+                controls.color = IdyllicTitleStyle.Hint;
             }
             UiFont.Apply(MenuCanvas, font);
             if (MenuCanvas.GetComponent<GraphicRaycaster>() == null)
@@ -84,12 +95,53 @@ namespace EyesOnTheLight.Flow
 
         private Button CreateButton(string label, Vector2 position, Vector2 size, Font font)
         {
-            var graphic = WarmPanel.Create(MenuCanvas.transform, label + " Button", position, size, Color.white);
+            var graphic = RoundedPanel.Create(MenuCanvas.transform, label + " Button", position, size, Color.white, size.y * 0.5f);
             graphic.raycastTarget = true;
             var button = graphic.gameObject.AddComponent<Button>();
             button.targetGraphic = graphic;
+            var shadow = graphic.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = IdyllicTitleStyle.ButtonShadow;
+            shadow.effectDistance = new Vector2(0f, -5f);
+            RoundedPanel.Create(button.transform, "Pill Border", Vector2.zero, size, IdyllicTitleStyle.Border, size.y * 0.5f, 3f);
             WorldSpaceUI.CreateText(button.transform, "Label", label, Vector2.zero, size - new Vector2(32, 16), 96, font);
             return button;
+        }
+
+        private void CreateDecorations()
+        {
+            var art = Resources.Load<IdyllicTitleArtwork>("IdyllicTitleArtwork");
+            if (art == null) return;
+            // The full title rect reaches y=445 and x=+/-810. Keep the top cluster
+            // above it and the sprigs in the 40-unit side margins, including rotation.
+            CreateDecoration("Top Left Leaf 1", art.LeafOne, new Vector2(-776, 476), new Vector2(86, 28), 12, IdyllicTitleStyle.Leaf);
+            CreateDecoration("Top Left Leaf 2", art.LeafTwo, new Vector2(-816, 469), new Vector2(25, 34), -20, IdyllicTitleStyle.Forest);
+            CreateDecoration("Top Left Leaf 3", art.LeafThree, new Vector2(-735, 480), new Vector2(46, 26), -12, IdyllicTitleStyle.LightLeaf);
+            CreateDecoration("Top Left Blossom", art.Blossom, new Vector2(-721, 463), new Vector2(20, 20), 10, IdyllicTitleStyle.Blossom);
+            // Controls end at x=760. Even the rotated lower leaves stay to their right.
+            CreateDecoration("Bottom Right Leaf 1", art.LeafOne, new Vector2(803, -460), new Vector2(54, 62), -20, IdyllicTitleStyle.Leaf);
+            CreateDecoration("Bottom Right Leaf 2", art.LeafTwo, new Vector2(792, -418), new Vector2(34, 54), 16, IdyllicTitleStyle.Forest);
+            CreateDecoration("Bottom Right Leaf 3", art.LeafThree, new Vector2(806, -382), new Vector2(42, 38), -15, IdyllicTitleStyle.LightLeaf);
+            CreateDecoration("Bottom Right Blossom", art.Blossom, new Vector2(816, -483), new Vector2(20, 20), -10, IdyllicTitleStyle.Blossom);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                string name = side < 0 ? "Left Title Sprig" : "Right Title Sprig";
+                CreateDecoration(name + " Leaf 1", art.LeafTwo, new Vector2(side * 826, 310), new Vector2(16, 34), side * 10, IdyllicTitleStyle.Leaf);
+                CreateDecoration(name + " Leaf 2", art.LeafOne, new Vector2(side * 826, 345), new Vector2(16, 34), -side * 10, IdyllicTitleStyle.LightLeaf);
+                CreateDecoration(name + " Blossom", art.Blossom, new Vector2(side * 827, 330), new Vector2(12, 12), 0, IdyllicTitleStyle.Blossom);
+            }
+        }
+
+        private void CreateDecoration(string name, Texture texture, Vector2 position, Vector2 size, float angle, Color tint)
+        {
+            var root = new GameObject(name, typeof(RectTransform), typeof(RawImage));
+            root.transform.SetParent(MenuCanvas.transform, false);
+            var image = root.GetComponent<RawImage>();
+            image.rectTransform.anchoredPosition = position;
+            image.rectTransform.sizeDelta = size;
+            image.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            image.texture = texture; // Persistent asset reference; no generated sprites or textures.
+            image.color = tint;
+            image.raycastTarget = false;
         }
 
         private void ChooseEnglish() => SelectLanguage(Language.English);
@@ -132,25 +184,31 @@ namespace EyesOnTheLight.Flow
             StartButton.GetComponentInChildren<Text>().text = Localization.Text("start");
             Style(EnglishButton, Localization.Current == Language.English);
             Style(KoreanButton, Localization.Current == Language.Korean);
-            Style(StartButton, true);
+            Style(StartButton, false, true);
         }
-        private static void Style(Button button, bool selected)
+        private static void Style(Button button, bool selected, bool start = false)
         {
             var colors = button.colors;
-            colors.normalColor = selected ? WarmPanel.Gold : new Color(0.13f, 0.19f, 0.23f, 1f);
-            colors.highlightedColor = new Color(1f, 0.88f, 0.62f);
-            colors.selectedColor = colors.highlightedColor;
-            colors.pressedColor = new Color(0.65f, 0.48f, 0.22f);
-            colors.disabledColor = Color.gray;
+            colors.normalColor = start ? IdyllicTitleStyle.SunGold : selected ? IdyllicTitleStyle.Chosen : IdyllicTitleStyle.Unchosen;
+            colors.highlightedColor = start ? IdyllicTitleStyle.SunHover : selected ? IdyllicTitleStyle.ChosenHover : IdyllicTitleStyle.UnchosenHover;
+            colors.selectedColor = start ? IdyllicTitleStyle.SunFocus : selected ? IdyllicTitleStyle.ChosenFocus : IdyllicTitleStyle.UnchosenFocus;
+            colors.pressedColor = start ? IdyllicTitleStyle.SunPressed : selected ? IdyllicTitleStyle.ChosenPressed : IdyllicTitleStyle.UnchosenPressed;
+            colors.disabledColor = selected ? IdyllicTitleStyle.ChosenPressed : IdyllicTitleStyle.Disabled;
             colors.fadeDuration = 0.15f;
             button.colors = colors;
             // Persistent outline distinguishes the chosen language from keyboard/ray hover.
             var outline = button.GetComponent<Outline>();
             if (outline == null) outline = button.gameObject.AddComponent<Outline>();
-            outline.effectColor = WarmPanel.Gold;
+            outline.effectColor = IdyllicTitleStyle.SelectionOutline;
             outline.effectDistance = new Vector2(3, -3);
-            outline.enabled = selected;
-            button.GetComponentInChildren<Text>().color = selected ? WarmPanel.Dark : Color.white;
+            outline.enabled = selected && !start;
+            button.GetComponentInChildren<Text>().color = selected && !start ? Color.white : IdyllicTitleStyle.Forest;
+            if (start)
+            {
+                var shadow = button.GetComponent<Shadow>();
+                shadow.effectColor = IdyllicTitleStyle.StartShadow;
+                shadow.effectDistance = new Vector2(0f, -10f);
+            }
         }
 
         public void RefreshPlacement()

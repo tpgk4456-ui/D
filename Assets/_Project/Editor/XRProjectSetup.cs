@@ -43,7 +43,8 @@ namespace EyesOnTheLight.EditorTools
             {
                 "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Lit",
                 "EyesOnTheLight/UnfoggedAdditive", "EyesOnTheLight/VertexColorSpray",
-                "EyesOnTheLight/VertexColorLowPoly"
+                "EyesOnTheLight/VertexColorLowPoly", "EyesOnTheLight/IdyllicGroundTriplanar",
+                "EyesOnTheLight/StormSea", "EyesOnTheLight/StormWave"
             };
             var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
             SerializedProperty included = settings.FindProperty("m_AlwaysIncludedShaders");

@@ -85,6 +85,8 @@ namespace EyesOnTheLight.Flow
         private float yaw, pitch;
         private Vector2 pose; // x = lean, y = height
         private float punchTime = -1f;
+        private Vector3? punchTarget;
+        public const float DeflectReach = 1.6f;
         private bool showHelp;
         public bool HelpVisible => showHelp;
         public bool ControlsTagVisible => !showHelp && Time.unscaledTime - sceneStarted < 8f;
@@ -93,7 +95,6 @@ namespace EyesOnTheLight.Flow
         private GUIStyle style, bigStyle;
         private Texture2D white;
         private ShoreSceneController shore;
-        private BalanceController balance;
 
         private const float PunchOut = 0.09f, PunchHold = 0.06f, PunchBack = 0.15f;
 
@@ -104,7 +105,6 @@ namespace EyesOnTheLight.Flow
             leftHand = FindChild("Left Controller");
             rightHand = FindChild("Right Controller");
             shore = FindAnyObjectByType<ShoreSceneController>();
-            balance = FindAnyObjectByType<BalanceController>();
             title = FindAnyObjectByType<TitleMenu>();
             sceneStarted = Time.unscaledTime;
 
@@ -232,7 +232,6 @@ namespace EyesOnTheLight.Flow
                 if (kb.eKey.wasPressedThisFrame) shore.ToggleDesktopGrab();
             }
 
-            if (balance != null) balance.SetDesktopLean(kb == null ? 0f : (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f));
 
             if (mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
@@ -262,8 +261,25 @@ namespace EyesOnTheLight.Flow
                 if (Vector3.Angle(cam.transform.forward, toLight) < 12f && storm.ChooseLight()) return;
             }
             if (shore != null && shore.SelectBoat(new Ray(cam.transform.position, cam.transform.forward))) return;
-            var barrel = FindAnyObjectByType<RollingBarrel>();
-            if (barrel != null && barrel.Block()) return;
+            BeginDeflect();
+        }
+
+        // Select a reachable target, then feed a real synthetic hand path to PoseHistory.
+        // No result/event is granted here; the same swept judge decides XR and desktop hits.
+        public void BeginDeflect()
+        {
+            punchTarget = null;
+            float nearest = DeflectReach;
+            foreach (var debris in FindObjectsByType<FlyingDebris>())
+            {
+                if (debris.Phase != ObstaclePhase.Active || debris.IsResolved
+                    || (debris.Context.gauge != null && debris.Context.gauge.Paused)) continue;
+                Vector3 delta = debris.transform.position - head.position;
+                if (Vector3.Dot(delta, head.forward) <= 0f || delta.magnitude > nearest) continue;
+                nearest = delta.magnitude;
+                punchTarget = rightHand != null && rightHand.parent != null
+                    ? rightHand.parent.InverseTransformPoint(debris.transform.position) : debris.transform.position;
+            }
             punchTime = 0f;
         }
 
@@ -280,6 +296,7 @@ namespace EyesOnTheLight.Flow
             if (rightHand == null) return;
             Vector3 rest = headLocal + yawRot * new Vector3(0.22f, -0.4f, 0.3f);
             Vector3 strike = headLocal + head.localRotation * new Vector3(0.05f, 0f, 0.65f);
+            if (punchTarget.HasValue) strike = punchTarget.Value;
             float t = 0f;
             if (punchTime >= 0f)
             {
@@ -295,7 +312,6 @@ namespace EyesOnTheLight.Flow
 
         private void OnDisable()
         {
-            if (balance != null) balance.SetDesktopLean(0f);
             Cursor.lockState = CursorLockMode.None;
         }
 
@@ -321,15 +337,14 @@ namespace EyesOnTheLight.Flow
 
             float y = 10f;
             float helpX = shore != null ? Screen.width - 390f : 10f;
-            bool boatHelp = FindAnyObjectByType<BalanceController>() != null;
+            bool boatHelp = FindAnyObjectByType<BoatProgress>() != null;
             if (ControlsTagVisible)
                 GUI.Label(new Rect(helpX + 10f, y + 4f, 180f, 24f), Localization.Text("controls_tag"), style);
             if (showHelp)
             {
                 Box(new Rect(helpX, y, 380f, boatHelp ? 390f : 330f));
                 GUI.Label(new Rect(helpX + 10f, y + 4f, 360f, 24f), Localization.Format("desktop_heading", Localization.Text("hide")), style);
-                GUI.Label(new Rect(helpX + 10f, y + 32f, 360f, boatHelp ? 360f : 300f), Localization.Text(shore != null ? "desktop_shore_help" : "desktop_help") +
-                    (boatHelp ? Localization.Text("desktop_boat_tasks") : "") +
+                GUI.Label(new Rect(helpX + 10f, y + 32f, 360f, boatHelp ? 360f : 300f), Localization.Text(shore != null ? "desktop_shore_help" : boatHelp ? "desktop_boat_tasks" : "desktop_help") +
                     (DebugSceneControls.Available ? Localization.Text("desktop_debug_help") : ""), style);
             }
 
@@ -340,18 +355,12 @@ namespace EyesOnTheLight.Flow
             var spawner = FindAnyObjectByType<ObstacleSpawner>();
 
             float w = 360f, x = Screen.width - w - 10f;
-            Box(new Rect(x, 10f, w, 150f));
-            GUI.Label(new Rect(x + 10f, 14f, w, 24f), Localization.Format("spring", Mathf.RoundToInt(gauge.Spring * 100f)), style);
-            GUI.color = new Color(0.2f, 0.2f, 0.25f);
-            GUI.DrawTexture(new Rect(x + 10f, 40f, w - 20f, 14f), white);
-            GUI.color = gauge.Spring > 0.3f ? new Color(1f, 0.8f, 0.4f) : new Color(1f, 0.35f, 0.3f);
-            GUI.DrawTexture(new Rect(x + 10f, 40f, (w - 20f) * gauge.Spring, 14f), white);
-            GUI.color = Color.white;
+            Box(new Rect(x, 10f, w, 110f));
             string focus = Localization.Text(gauge.IsFocused ? "focus_on" : "focus_off");
             string state = sink != null ? Localization.Text("state_" + sink.State) : "-";
             string section = spawner != null && spawner.CurrentSection != null ? Localization.Resolve("section_" + spawner.CurrentSection.sectionName) : "-";
             string body = pose == null ? "-" : Localization.Text(pose.IsDucking ? "pose_duck" : pose.IsLeaningLeft ? "pose_left" : pose.IsLeaningRight ? "pose_right" : "pose_stand");
-            GUI.Label(new Rect(x + 10f, 60f, w - 20f, 100f),
+            GUI.Label(new Rect(x + 10f, 14f, w - 20f, 100f),
                 Localization.Format("hud_status", focus, state, body, section,
                     sink != null ? sink.RescueCount : 0, FormatTime(RunStats.Current.Time)), style);
         }

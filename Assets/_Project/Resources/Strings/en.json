@@ -1,4 +1,5 @@
 {
+  "prompt_close": "Close!",
   "game_title": "Eyes on the Light",
   "start": "Start",
   "retry": "Play Again",
@@ -35,8 +36,9 @@
   "desktop_put_down": "[E] Put down",
   "desktop_place_boat": "[E] Place in boat",
   "desktop_pull_rope": "[E] Pull rope",
-  "desktop_help": "Mouse: look around\nClick: choose button / light, deflect debris\nSpace (looking away): swing arms to walk\nCtrl: duck   Q / E: lean left / right\nEnter: start / advance   R: row\nL: choose approaching light   C: calibrate\nF10: English / Korean",
+  "desktop_help": "Mouse: look around\nClick: choose button / light, deflect debris\nR (looking away): swing arms to walk\nCtrl: duck   Q / E: lean left / right\nEnter: start / advance\nR: row (tap when the rings meet)\nL: choose approaching light   C: calibrate\nF10: English / Korean",
   "desktop_debug_help": "\nF5 / F6 / F7 / F8: S0 / S1 / S2 / S3\nTab: skip dialogue   F9: finish objective",
+  "faith_label": "Faith",
   "spring": "Spring {0}%",
   "focus_on": "<color=#ffd27a>Looking at the light (winding, standing)</color>",
   "focus_off": "Looking away (ready to walk)",
@@ -53,7 +55,7 @@
   "section_WaveWall": "Wave wall",
   "section_Arrival": "Arrival",
   "section_DebrisField": "Debris",
-  "desktop_boat_tasks": "\nQ / E: lean against the tilt to balance\nKeep the marker in the safe zone for 12 s\nClick: block barrel (outside balance mission)",
+  "desktop_boat_tasks": "Mouse: look around\nR: row (tap when the rings meet)\nEnter: advance dialogue\nL / click: choose approaching light\nEsc: release mouse   F1: help\nF10: English / Korean",
   "title_korean": "빛을 바라보라",
   "title_scripture": "Matthew 14:22–33",
   "title_controls_desktop": "Click to select",
@@ -72,9 +74,8 @@
   "prompt_place_boat": "Place in boat",
   "prompt_pull_rope": "Pull rope",
   "prompt_board": "Board the boat",
-  "prompt_block_barrel": "Block the barrel",
   "prompt_choose_light": "Choose the light",
-  "prompt_row": "Row the boat",
+  "prompt_row": "Row on the beat",
   "prompt_walk": "Walk forward",
   "prompt_deflect": "Deflect debris",
   "prompt_select": "Select",
@@ -84,7 +85,8 @@
   "prompt_duck": "Duck",
   "prompt_lean_right": "Lean right",
   "prompt_lean_left": "Lean left",
-  "control_qe": "Q / E",
-  "prompt_balance": "Balance the boat",
-  "balance_gauge": "Balance {0}/3   Safe {1}/{2}s"
+  "control_swing": "Swing",
+  "prompt_swing_row": "Pull on the beat",
+  "rhythm_perfect": "Perfect!",
+  "rhythm_good": "Good"
 }

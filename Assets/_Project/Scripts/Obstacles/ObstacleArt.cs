@@ -8,6 +8,8 @@ namespace EyesOnTheLight.Obstacles
     {
         public const string ResourcePath = "ObstacleArt";
         public Material material;
+        public Material waveMaterial;
+        public Mesh wallMesh, sideWaveMesh, decorativeWaveMesh;
         public GameObject barrel, mastFragment, plank, waveWall, lightning;
 
         private static ObstacleArt current;
