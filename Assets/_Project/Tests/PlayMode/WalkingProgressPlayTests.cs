@@ -147,6 +147,51 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(25000)]
+        public IEnumerator DesktopDeflectSweepsHandToNearestReachableDebrisAndShowsLocalizedNearMiss()
+        {
+            yield return LoadAndSkipImmediately();
+            director.spawner.Stop();
+            Time.timeScale = 1f;
+            rig.SetLookAngles(0f, 0f);
+            yield return null;
+            var player = director.player;
+            var near = (FlyingDebris)ObstacleFactory.Create(ObstacleType.FlyingDebris, player,
+                ObstacleSide.Right, new ObstacleParameters { speed = 0.01f });
+            var far = (FlyingDebris)ObstacleFactory.Create(ObstacleType.FlyingDebris, player,
+                ObstacleSide.Right, new ObstacleParameters { speed = 0.01f });
+            near.transform.position = player.head.position + Vector3.forward * 0.85f;
+            far.transform.position = player.head.position + Vector3.forward * 1.5f;
+            try
+            {
+                yield return new WaitForSeconds(1.55f);
+                Vector3 rest = player.rightHand.localPosition;
+                Assert.That(near.IsDeflected, Is.False);
+                // The batchmode editor cannot retain native cursor lock. Invoke the same
+                // gesture entry used by Click(), just as look tests use SetLookAngles().
+                rig.BeginDeflect();
+                yield return new WaitForSeconds(0.15f);
+                Assert.That(Vector3.Distance(rest, player.rightHand.localPosition), Is.GreaterThan(0.1f));
+                Assert.That(near.IsDeflected, Is.True, "Desktop gesture must produce a swept hand contact");
+                Assert.That(near.IsBlocked, Is.False, "Synthetic motion must qualify as a swing");
+                Assert.That(far.IsDeflected, Is.False, "Desktop gesture selects the nearest reachable debris");
+                var prompt = Object.FindAnyObjectByType<InteractionPrompt>();
+                ObstacleEvents.NearMiss(near);
+                yield return null;
+                Assert.That(prompt.CurrentActionKey, Is.EqualTo("prompt_close"));
+                Assert.That(Localization.Table(Language.English)["prompt_close"], Is.EqualTo("Close!"));
+                Assert.That(Localization.Table(Language.Korean)["prompt_close"], Is.EqualTo("아슬아슬!"));
+                yield return new WaitForSecondsRealtime(InteractionPrompt.NearMissDuration + 0.05f);
+                Assert.That(prompt.CurrentActionKey, Is.Not.EqualTo("prompt_close"));
+            }
+            finally
+            {
+                if (near != null) Object.Destroy(near.gameObject);
+                if (far != null) Object.Destroy(far.gameObject);
+            }
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest, Timeout(25000)]
         public IEnumerator FaithFeedbackUsesUnscaledTimeAndStaysHiddenDuringDialogue()
         {
             yield return LoadAndSkipImmediately();

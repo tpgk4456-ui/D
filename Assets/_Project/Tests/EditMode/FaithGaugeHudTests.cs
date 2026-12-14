@@ -24,7 +24,7 @@ namespace EyesOnTheLight.Tests
             previousDesktop = DesktopMode.IsActive;
             EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[2], OpenSceneMode.Single);
             hud = Object.FindAnyObjectByType<FaithGaugeHud>();
-            Assert.That(hud, Is.Not.Null, "BuildAll.Run must generate the faith HUD before tests.");
+            Assert.That(hud, Is.Not.Null, "The saved S2 scene must contain the faith HUD.");
             hud.SetPresentationMode(true, true); hud.Refresh(0f);
         }
 
@@ -143,16 +143,16 @@ namespace EyesOnTheLight.Tests
 
         [TestCase(1920, 1080, true, 60f)]
         [TestCase(1280, 720, true, 60f)]
-        [TestCase(1920, 1200, true, 60f)]
-        [TestCase(1280, 800, true, 60f)]
+        [TestCase(1680, 1050, true, 60f)]
+        [TestCase(1024, 768, true, 60f)]
         [TestCase(1920, 1080, false, 60f)]
         [TestCase(1280, 720, false, 60f)]
-        [TestCase(1920, 1200, false, 60f)]
-        [TestCase(1280, 800, false, 60f)]
+        [TestCase(1680, 1050, false, 60f)]
+        [TestCase(1024, 768, false, 60f)]
         [TestCase(1920, 1080, false, 90f)]
         [TestCase(1280, 720, false, 90f)]
-        [TestCase(1920, 1200, false, 90f)]
-        [TestCase(1280, 800, false, 90f)]
+        [TestCase(1680, 1050, false, 90f)]
+        [TestCase(1024, 768, false, 90f)]
         public void S2HintsRemainReadableAndClearOfFaithAndSubtitles(int width, int height, bool desktopMode, float fov)
         {
             var camera = hud.head.GetComponent<Camera>();
@@ -200,7 +200,7 @@ namespace EyesOnTheLight.Tests
                     {
                         story.Hints.State.Clear();
                         story.Hints.Show(hint.Id);
-                        foreach (var pose in new[] { Quaternion.identity, Quaternion.Euler(15f, 35f, 8f) })
+                        foreach (var pose in new[] { Quaternion.identity, Quaternion.Euler(8f, 0f, 0f), Quaternion.Euler(15f, 35f, 8f) })
                         {
                             hud.head.rotation = pose;
                             if (!desktopMode) hud.Refresh(0.02f); // Retain real lazy-follow lag.
@@ -213,6 +213,9 @@ namespace EyesOnTheLight.Tests
                             Rect hintRect = ScreenRect(camera, (RectTransform)hintCanvas.transform, width, height);
                             Rect gaugeRect = ScreenRect(camera, hud.Panel, width, height);
                             string context = $"{locale}/{hint.Id}/{width}x{height}/{desktopMode}/{fov}/{pose}";
+                            Rect envelope = hud.ViewportBounds(camera);
+                            Debug.Log($"HINT_LAYOUT {context} gaugeTop={envelope.yMax:F6} bottom={hintRect.yMin / height:F6} height={hintRect.height / height:F6} width={hintRect.width / width:F6}");
+                            Assert.That(hintRect.yMin / height, Is.GreaterThan(envelope.yMax), context + ": hint must be ABOVE the full gauge envelope");
                             Assert.That(hintRect.Overlaps(gaugeRect), Is.False, context + ": hint/gauge");
                             Assert.That(hintRect.xMin, Is.GreaterThanOrEqualTo(0f), context);
                             Assert.That(hintRect.xMax, Is.LessThanOrEqualTo(width), context);
@@ -247,6 +250,85 @@ namespace EyesOnTheLight.Tests
                 camera.targetTexture = oldTarget;
                 Object.DestroyImmediate(target);
             }
+        }
+
+        [Test]
+        public void CaptureRoundTripDoesNotSendKoreanHintBelowTheOverlayGauge()
+        {
+            var camera = hud.head.GetComponent<Camera>();
+            var oldTarget = camera.targetTexture;
+            var target = new RenderTexture(1280, 720, 24);
+            var story = StoryDirector.EnsureInstance();
+            story.LoadScene("S2", hud.head);
+            try
+            {
+                foreach (var locale in new[] { Language.English, Language.Korean })
+                {
+                    Localization.SetLanguage(locale, false);
+                    story.Hints.State.Clear(); story.Hints.Show("T4");
+                    story.Hints.RefreshPresentation();
+                    AssertAbove();
+                    camera.targetTexture = target;
+                    camera.aspect = 1280f / 720f;
+                    hud.PrepareForCapture(camera);
+                    story.Hints.RefreshPresentation();
+                    AssertAbove();
+                    // Deliberately leave the old capture rect unresolved, just as the broken
+                    // snapshot restore did. The next language's Follow must resolve it itself.
+                    hud.SetPresentationMode(true, true);
+                    camera.targetTexture = oldTarget;
+                    camera.ResetAspect();
+                }
+            }
+            finally { camera.targetTexture = oldTarget; Object.DestroyImmediate(target); }
+
+            void AssertAbove()
+            {
+                var card = story.Hints.GetComponentInChildren<Canvas>();
+                Rect rect = SceneSnapshot.StoryViewportRect(camera, (RectTransform)card.transform);
+                Rect gauge = hud.ViewportBounds(camera);
+                Debug.Log($"HINT_ROUNDTRIP {Localization.Current} {hud.HudCanvas.renderMode} gaugeTop={gauge.yMax:F6} bottom={rect.yMin:F6} height={rect.height:F6} width={rect.width:F6}");
+                Assert.That(rect.yMin, Is.GreaterThan(gauge.yMax));
+                Assert.That(rect.yMax, Is.LessThanOrEqualTo(0.9851f));
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CrowdedHintReflowsScalesThenLowersGaugeAndReleasesSpace(bool desktopMode)
+        {
+            typeof(DesktopMode).GetProperty(nameof(DesktopMode.IsActive)).SetValue(null, desktopMode);
+            var camera = hud.head.GetComponent<Camera>();
+            hud.head.rotation = Quaternion.identity;
+            hud.SetPresentationMode(desktopMode, true); hud.Refresh(0f);
+            if (desktopMode) hud.PrepareForCapture(camera);
+            else camera.transform.rotation = Quaternion.Euler(8f, 0f, 0f); // Exactly 8 degrees upward drift.
+            var story = StoryDirector.EnsureInstance(); story.LoadScene("S2", hud.head);
+            string instruction = string.Join(" ", Enumerable.Repeat("Keep your eyes on the light and keep walking forward.", 12));
+            var data = DialogueDatabase.Parse("{\"speakers\":{},\"lines\":[],\"hints\":[{\"id\":\"T4\",\"text\":\""
+                + instruction + "\",\"desktop\":\"WASD / R\"}]}");
+            story.Hints.Configure(data, hud.head);
+            try
+            {
+                // Taller than the initial space, including a separate desktop-key row.
+                float originalTop = hud.ViewportBounds(camera).yMax;
+                story.Hints.Show("T4"); story.Hints.RefreshPresentation();
+                var card = story.Hints.GetComponentInChildren<Canvas>();
+                Rect rect = SceneSnapshot.StoryViewportRect(camera, (RectTransform)card.transform);
+                Assert.That(((RectTransform)card.transform).rect.width, Is.GreaterThan(1100f), "Reflow before scaling");
+                Assert.That(card.transform.localScale.x, Is.LessThanOrEqualTo(0.0018f * 0.8001f));
+                Assert.That(hud.ViewportBounds(camera).yMax, Is.LessThan(originalTop));
+                Assert.That(rect.yMin, Is.GreaterThan(hud.ViewportBounds(camera).yMax));
+                Assert.That(rect.yMax, Is.LessThanOrEqualTo(0.9851f));
+                foreach (var text in card.GetComponentsInChildren<Text>())
+                    Assert.That(text.preferredHeight, Is.LessThanOrEqualTo(text.rectTransform.rect.height));
+                float lowered = hud.ViewportBounds(camera).yMax;
+                hud.ReleaseHintSpace(0.02f);
+                Assert.That(hud.ViewportBounds(camera).yMax, Is.GreaterThan(lowered).And.LessThan(originalTop));
+                hud.ReleaseHintSpace(2f);
+                Assert.That(hud.ViewportBounds(camera).yMax, Is.EqualTo(originalTop).Within(0.0001f));
+            }
+            finally { story.Hints.Configure(story.Database, hud.head); }
         }
 
         private static Rect ScreenRect(Camera camera, RectTransform rect, int width, int height)

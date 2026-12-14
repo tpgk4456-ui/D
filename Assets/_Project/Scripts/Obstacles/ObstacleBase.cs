@@ -7,6 +7,7 @@ namespace EyesOnTheLight.Obstacles
 {
     public enum ObstaclePhase { Uninitialized, Telegraph, Active, Completed }
 
+    [DefaultExecutionOrder(250)] // LateUpdate: after tracking, desktop input and locomotion.
     public abstract class ObstacleBase : MonoBehaviour, IObstacle
     {
         [Min(0f)] public float telegraphDuration;
@@ -22,6 +23,12 @@ namespace EyesOnTheLight.Obstacles
         public bool IsResolved { get; private set; }
         public bool WasHit { get; private set; }
         protected float ActiveElapsed { get; private set; }
+        protected float Clock { get; private set; }
+        protected float ActiveStartedAt { get; private set; }
+        public PoseHistory Poses { get; } = new PoseHistory();
+        protected PoseSample PreviousPose { get; private set; }
+        protected PoseSample CurrentPose => Poses[Poses.Count - 1];
+        private bool nearMissReported;
         private double telegraphElapsed;
         private readonly List<Material> ownedMaterials = new List<Material>();
 
@@ -30,6 +37,7 @@ namespace EyesOnTheLight.Obstacles
             if (ctx == null) throw new ArgumentNullException(nameof(ctx));
             if (Phase != ObstaclePhase.Uninitialized) throw new InvalidOperationException("Obstacle already initialized.");
             Context = ctx;
+            Poses.Add(ctx.Capture(0f, 0f, 1f));
             Phase = ObstaclePhase.Telegraph;
             if (activeVisual != null) activeVisual.SetActive(false);
             if (visualCue != null) visualCue.SetActive(true);
@@ -47,7 +55,7 @@ namespace EyesOnTheLight.Obstacles
             if (telegraphDuration <= 0f) Activate();
         }
 
-        private void FixedUpdate() => Step(Time.fixedDeltaTime);
+        private void LateUpdate() => Step(Time.deltaTime);
 
         // Public for deterministic EditMode checks; Unity messages need not be invoked by tests.
         public void Step(float dt)
@@ -56,6 +64,10 @@ namespace EyesOnTheLight.Obstacles
             { if (telegraphAudio != null && telegraphAudio.isPlaying) telegraphAudio.Pause(); return; }
             if (Phase == ObstaclePhase.Telegraph && telegraphAudio != null) telegraphAudio.UnPause();
             if (dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
+            if (Phase == ObstaclePhase.Completed || Phase == ObstaclePhase.Uninitialized) return;
+            PreviousPose = CurrentPose;
+            Clock += dt;
+            Poses.Add(Context.Capture(Clock, PreviousPose.lean, dt));
             if (Phase == ObstaclePhase.Telegraph)
             {
                 float consumed = Mathf.Min(dt, Mathf.Max(0f, telegraphDuration - (float)telegraphElapsed));
@@ -73,6 +85,7 @@ namespace EyesOnTheLight.Obstacles
         private void Activate()
         {
             Phase = ObstaclePhase.Active;
+            ActiveStartedAt = (float)telegraphElapsed;
             if (telegraphAudio != null) telegraphAudio.Stop();
             if (Type == ObstacleType.Lightning) GameAudio.Play("thunder_crack", transform.position);
             else if (Type == ObstacleType.SideWave || Type == ObstacleType.WaveWall)
@@ -108,6 +121,24 @@ namespace EyesOnTheLight.Obstacles
         }
 
         protected void ResolveDodge() => IsResolved = true;
+
+        protected void ResolveWindow(WindowJudgment result)
+        {
+            if (result.dodged)
+            {
+                ResolveDodge();
+                if (!result.trackingLost) ReportNearMiss(result.clearance);
+            }
+            else ResolveHit();
+        }
+
+        protected void ReportNearMiss(float clearance)
+        {
+            if (nearMissReported || clearance < 0f || clearance >= ObstacleJudge.NearMissClearance) return;
+            nearMissReported = true;
+            ObstacleEvents.NearMiss(this);
+            GameAudio.Play("wind_gust", transform.position, volume: 0.15f);
+        }
 
         protected void Finish()
         {

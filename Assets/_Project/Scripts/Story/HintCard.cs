@@ -146,58 +146,59 @@ namespace EyesOnTheLight.Story
             var camera = cameraHead.GetComponent<Camera>();
             if (faithHud == null || camera == null) return;
 
-            // Project the actual HUD, including its badge, rising motes and hit wobble envelope.
-            // This works for overlay, capture-camera and tracked world-space presentation alike.
-            float gaugeTop = float.NegativeInfinity, gaugeBottom = float.PositiveInfinity;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 corner = faithHud.Panel.TransformPoint(new Vector3(side * 420f, 110f, 0f));
-                Vector2 viewport = faithHud.HudCanvas.renderMode == RenderMode.ScreenSpaceOverlay
-                    ? new Vector2(corner.x / Screen.width, corner.y / Screen.height)
-                    : (Vector2)camera.WorldToViewportPoint(corner);
-                gaugeTop = Mathf.Max(gaugeTop, viewport.y);
-                corner = faithHud.Panel.TransformPoint(new Vector3(side * 420f, -85f, 0f));
-                viewport = faithHud.HudCanvas.renderMode == RenderMode.ScreenSpaceOverlay
-                    ? new Vector2(corner.x / Screen.width, corner.y / Screen.height)
-                    : (Vector2)camera.WorldToViewportPoint(corner);
-                gaugeBottom = Mathf.Min(gaugeBottom, viewport.y);
-            }
+            // A capture temporarily switches this HUD to ScreenSpaceCamera. Resolve the restored
+            // overlay rect BEFORE dividing by Screen dimensions (otherwise KO sees the old RT size).
+            Canvas.ForceUpdateCanvases();
             const float distance = 2.15f, scale = 0.0018f, gap = 0.014f, topMargin = 0.015f;
-            float bottom = gaugeTop + gap;
             float viewHeight = 2f * distance * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            // Reflow long translations horizontally before placing them; keep the font/scale intact.
-            float maxWidth = Mathf.Max(956f, viewHeight * camera.aspect * 0.82f / scale - 144f);
-            float width = Mathf.Clamp(contentWidth, 956f, maxWidth);
+            float gaugeTop = faithHud.ViewportBounds(camera).yMax;
+            float bottom = gaugeTop + gap;
+            float maxWidth = Mathf.Max(200f, viewHeight * camera.aspect * 0.82f / scale - 144f);
+            contentWidth = Mathf.Min(956f, maxWidth);
+            // Always remeasure, even at the same width: a hidden canvas or a mode switch may
+            // have changed Text.pixelsPerUnit since RenderCurrent measured the desktop key row.
             while (true)
             {
-                if (!Mathf.Approximately(contentWidth, width)) { contentWidth = width; LayoutContent(); }
+                LayoutContent();
                 if (((RectTransform)panel.Canvas.transform).rect.height * scale / viewHeight
-                    <= 1f - topMargin - bottom || width >= maxWidth) break;
-                width = Mathf.Min(width + 100f, maxWidth);
+                    <= 1f - topMargin - bottom || contentWidth >= maxWidth) break;
+                contentWidth = Mathf.Min(contentWidth + 100f, maxWidth);
             }
             float height = ((RectTransform)panel.Canvas.transform).rect.height * scale / viewHeight;
-            if (bottom + height > 1f - topMargin)
+            float factor = bottom + height <= 1f - topMargin ? 1f
+                : Mathf.Clamp((1f - topMargin - bottom) / height, 0.8f, 1f);
+            float subtitleTop = 0.015f;
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
             {
-                // During a fast tracked head turn the lazy gauge can approach the top edge.
-                // Use the free slot below it, keeping the existing subtitle/bark bar clear.
-                float subtitleTop = 0.02f;
-                foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
-                {
-                    if (canvas.gameObject.scene != gameObject.scene ||
-                        (canvas.name != "Bark" && canvas.name != "Subtitles")) continue;
-                    var corners = new Vector3[4];
-                    ((RectTransform)canvas.transform).GetWorldCorners(corners);
-                    foreach (var corner in corners)
-                        subtitleTop = Mathf.Max(subtitleTop, camera.WorldToViewportPoint(corner).y);
-                }
-                bottom = Mathf.Max(subtitleTop + gap, Mathf.Min(gaugeBottom - gap - height, 1f - topMargin - height));
+                if (canvas.gameObject.scene != gameObject.scene ||
+                    (canvas.name != "Bark" && canvas.name != "Subtitles")) continue;
+                var corners = new Vector3[4];
+                ((RectTransform)canvas.transform).GetWorldCorners(corners);
+                foreach (var corner in corners)
+                    subtitleTop = Mathf.Max(subtitleTop, canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                        ? corner.y / Screen.height : camera.WorldToViewportPoint(corner).y);
             }
-            panel.Canvas.transform.localScale = Vector3.one * scale;
+            // Exceptionally large supplied text can use less than 80%; retain every glyph and
+            // leave room for the whole gauge envelope as well as the subtitle/bark bar.
+            float available = 1f - topMargin - subtitleTop - gap * 2f - faithHud.ViewportBounds(camera).height;
+            factor = Mathf.Min(factor, Mathf.Max(0.001f, available / height));
+            height *= factor;
+            faithHud.MakeRoomForHint(camera, 1f - topMargin - height - gap, subtitleTop + gap, dt);
+            bottom = faithHud.ViewportBounds(camera).yMax + gap;
+            panel.Canvas.transform.localScale = Vector3.one * (scale * factor);
             panel.Canvas.transform.SetPositionAndRotation(cameraHead.position + cameraHead.rotation *
                 new Vector3(0f, (bottom - 0.5f) * viewHeight, distance), cameraHead.rotation);
         }
-        private void LateUpdate() { if (IsShowing) Follow(Time.unscaledDeltaTime); }
+        private void LateUpdate()
+        {
+            if (IsShowing) Follow(Time.unscaledDeltaTime);
+            else faithHud?.ReleaseHintSpace(0f);
+        }
         private void OnEnable() { if (IsShowing) panel?.SetVisible(true); }
-        private void OnDisable() { panel?.SetVisible(false); }
+        private void OnDisable()
+        {
+            panel?.SetVisible(false);
+            faithHud?.ReleaseHintSpace(0f);
+        }
     }
 }

@@ -83,7 +83,7 @@ namespace EyesOnTheLight.Tests
             spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
             spawner.Play();
             var resolved = new HashSet<ObstacleType>();
-            for (int step = 0; step < 100 && spawner.CurrentSectionIndex < 4; step++)
+            for (int step = 0; step < 250 && spawner.CurrentSectionIndex < 4; step++)
             {
                 root.transform.position = Vector3.forward * 108f;
                 spawner.Step(0.02f);
@@ -146,6 +146,8 @@ namespace EyesOnTheLight.Tests
             var first = spawner.ActiveObstacles.Single();
             first.Cancel();
             spawner.Step(0f);
+            Assert.That(spawner.ActiveObstacles, Is.Empty);
+            spawner.Step(0.61f);
             Assert.That(spawner.ActiveObstacles.Single(), Is.Not.SameAs(first));
             Assert.That(spawner.RequiredEncountersComplete, Is.False);
             Assert.That(spawner.CurrentSectionIndex, Is.Zero);
@@ -203,12 +205,32 @@ namespace EyesOnTheLight.Tests
             spawner.Step(0.02f);
             Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
             spawner.Step(0.4f);
+            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1), "Even floating debris observes the recovery gap");
+            spawner.Step(0.21f);
             Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(2));
             ObstacleBase previous = spawner.ActiveObstacles[0];
-            spawner.Step(0.4f);
+            spawner.Step(0.2f);
             Assert.That(spawner.CurrentSection, Is.SameAs(sections[1]));
             Assert.That(previous == null, Is.True);
             Assert.That(RunStats.Current.DodgesPerType[ObstacleType.FloatingDebris], Is.Zero);
+        }
+
+        [Test]
+        public void BunchedBodyActionsWaitForResolutionAndRecoveryGap()
+        {
+            sections[0].pattern.entries.Clear();
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0f, type = ObstacleType.SideWave });
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0f, type = ObstacleType.Lightning });
+            spawner.Play();
+            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
+            spawner.Step(0.1f);
+            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
+            spawner.ActiveObstacles[0].Step(3f);
+            spawner.Step(0f);
+            spawner.Step(0.59f);
+            Assert.That(spawner.ActiveObstacles, Is.Empty);
+            spawner.Step(0.02f);
+            Assert.That(spawner.ActiveObstacles.Single().Type, Is.EqualTo(ObstacleType.Lightning));
         }
 
         [Test]

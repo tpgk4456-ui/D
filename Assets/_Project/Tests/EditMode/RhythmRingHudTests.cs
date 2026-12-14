@@ -111,12 +111,12 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void BuiltAndReopenedS1HasPersistentHollowRingSpritesInEditMode()
+        public void SavedS1HasPersistentHollowRingSpritesInEditMode()
         {
             SceneSetup[] previous = EditorSceneManager.GetSceneManagerSetup();
             try
             {
-                SceneBuilder.Build();
+                EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
                 EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[1], OpenSceneMode.Single);
                 var hud = Object.FindAnyObjectByType<RhythmRingHud>(FindObjectsInactive.Include);
                 Assert.That(hud, Is.Not.Null);

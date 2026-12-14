@@ -13,8 +13,12 @@ MonoBehaviour:
   m_Name: ObstacleArt
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstacleArt
   material: {fileID: 2100000, guid: c0ce2da29d3e7a74bb4d432628336cd0, type: 2}
+  waveMaterial: {fileID: 2100000, guid: 3ebb8f5bc73e5bc41a561b41f53a010c, type: 2}
+  wallMesh: {fileID: 4300000, guid: cb328e7ddb62f1142a52abdebdc70107, type: 2}
+  sideWaveMesh: {fileID: 4300000, guid: d487821a642fcdc47ba38759827e7e3e, type: 2}
+  decorativeWaveMesh: {fileID: 4300000, guid: 1d8058d904670874da5e1c4af7571782, type: 2}
   barrel: {fileID: 919132149155446097, guid: 1441363a5a8ef544899cf75300aea14d, type: 3}
   mastFragment: {fileID: 919132149155446097, guid: 025a15abe3b0b4040a2df5725538a299, type: 3}
   plank: {fileID: 919132149155446097, guid: 2a84abf00bb7ced42b2a503960540057, type: 3}
-  waveWall: {fileID: 919132149155446097, guid: cf5ad51cb86805846bb54841c9919810, type: 3}
+  waveWall: {fileID: 0}
   lightning: {fileID: 919132149155446097, guid: 80086c3bab905b84f9498a7e40c302b6, type: 3}

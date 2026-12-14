@@ -32,6 +32,8 @@ namespace EyesOnTheLight.Flow
         private ResultPanel results;
         private Canvas[] storyCanvases;
         private readonly Vector3[] corners = new Vector3[4];
+        public const float NearMissDuration = 0.75f;
+        private float nearMissUntil;
 
         public void Configure(Transform cameraHead)
         {
@@ -67,8 +69,23 @@ namespace EyesOnTheLight.Flow
             results = FindAnyObjectByType<ResultPanel>();
         }
 
-        private void OnEnable() => Localization.Changed += RefreshPresentation;
-        private void OnDisable() { Localization.Changed -= RefreshPresentation; Hide(); }
+        private void OnEnable()
+        {
+            Localization.Changed += RefreshPresentation;
+            ObstacleEvents.OnNearMiss += NearMiss;
+        }
+        private void OnDisable()
+        {
+            Localization.Changed -= RefreshPresentation;
+            ObstacleEvents.OnNearMiss -= NearMiss;
+            nearMissUntil = 0f;
+            Hide();
+        }
+        private void NearMiss(ObstacleBase obstacle)
+        {
+            if (obstacle != null && obstacle.Context != null && obstacle.Context.head == head)
+                nearMissUntil = Time.unscaledTime + NearMissDuration;
+        }
         private void LateUpdate() => RefreshPresentation();
 
         public void RefreshPresentation()
@@ -81,6 +98,8 @@ namespace EyesOnTheLight.Flow
                 if (story != null) storyCanvases = story.GetComponentsInChildren<Canvas>(true);
             }
             if (story != null && story.Dialogue.IsOpen) return;
+            if (Time.unscaledTime < nearMissUntil && (gauge == null || !gauge.Paused))
+            { Show("control_body", "prompt_close"); return; }
             bool desktop = DesktopMode.IsActive;
             if (shore != null) { ShorePrompt(desktop); return; }
             if (storm != null && storm.CanChooseLight)

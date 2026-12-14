@@ -19,6 +19,11 @@ namespace EyesOnTheLight.Flow
         private WalkOnWaterDirector subscribedDirector;
         private bool desktop = true, positioned, wasVisible;
         private float target = 1f, displayed = 1f, ghostValue = 1f, hitAge = 1f, clock;
+        private float hintShift;
+        private bool hintReleasing;
+        private Vector3 hintLocalOffset;
+        // Includes badge glow, rising plus signs, shadow and the animated pill envelope.
+        private static readonly Rect LayoutEnvelope = UnityEngine.Rect.MinMaxRect(-420f, -85f, 420f, 110f);
         private static readonly Color Ivory = new Color32(255, 246, 227, 255);
         private static readonly Color Coral = new Color32(243, 104, 91, 255);
         private static readonly Color Grey = new Color32(134, 143, 132, 255);
@@ -117,6 +122,7 @@ namespace EyesOnTheLight.Flow
         public void SetPresentationMode(bool useDesktop, bool force = false)
         {
             if (canvas == null || (!force && desktop == useDesktop)) return;
+            RemoveHintOffset(); hintShift = 0f;
             desktop = useDesktop; positioned = false;
             canvas.renderMode = desktop ? RenderMode.ScreenSpaceOverlay : RenderMode.WorldSpace;
             canvas.worldCamera = head != null ? head.GetComponent<Camera>() : null;
@@ -185,6 +191,7 @@ namespace EyesOnTheLight.Flow
         public void Refresh(float unscaledSeconds)
         {
             if (canvas == null) return;
+            RemoveHintOffset();
             target = gauge != null ? gauge.Spring : 0f;
             bool visible = gauge != null && !gauge.Paused && (director == null || !director.HasArrived);
             canvas.gameObject.SetActive(visible);
@@ -231,6 +238,79 @@ namespace EyesOnTheLight.Flow
                 motes[i].color = new Color(1f, 0.96f, 0.77f, focused ? Mathf.Sin(age * Mathf.PI) * 0.85f : 0f);
             }
             Localize();
+            if (hintReleasing) ReleaseHintSpace(dt);
+            else ApplyHintOffset(head != null ? head.GetComponent<Camera>() : null);
+        }
+
+        /// <summary>Projected visual envelope, shared by hint layout and its regression checks.</summary>
+        public Rect ViewportBounds(Camera camera)
+        {
+            Vector2 min = Vector2.one * float.PositiveInfinity, max = Vector2.one * float.NegativeInfinity;
+            foreach (Vector3 point in EnvelopePoints(camera))
+            {
+                min = Vector2.Min(min, point); max = Vector2.Max(max, point);
+            }
+            return UnityEngine.Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private Vector3[] EnvelopePoints(Camera camera)
+        {
+            var points = new Vector3[4];
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 world = panel.TransformPoint(new Vector3(i < 2 ? LayoutEnvelope.xMin : LayoutEnvelope.xMax,
+                    i % 2 == 0 ? LayoutEnvelope.yMin : LayoutEnvelope.yMax, 0f));
+                points[i] = canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                    ? new Vector3(world.x / Screen.width, world.y / Screen.height, 1f)
+                    : camera.WorldToViewportPoint(world);
+            }
+            return points;
+        }
+
+        /// <summary>Reserve the space above the HUD without changing its size or feedback visuals.</summary>
+        public void MakeRoomForHint(Camera camera, float maximumTop, float minimumBottom, float dt)
+        {
+            RemoveHintOffset(); hintReleasing = false;
+            float depth = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? 1f
+                : camera.WorldToViewportPoint(panel.position).z;
+            float lower = float.NegativeInfinity, upper = float.PositiveInfinity;
+            foreach (Vector3 point in EnvelopePoints(camera))
+            {
+                // Account for each corner's depth when the lazy VR canvas is tilted.
+                lower = Mathf.Max(lower, (minimumBottom - point.y) * point.z / depth);
+                upper = Mathf.Min(upper, (maximumTop - point.y) * point.z / depth);
+            }
+            float desired = Mathf.Clamp(0f, lower, upper);
+            hintShift = Mathf.Lerp(hintShift, desired, 1f - Mathf.Exp(-8f * Mathf.Max(0f, dt)));
+            // Safety takes effect on this frame; easing must never pass through the hint/subtitles.
+            hintShift = Mathf.Clamp(hintShift, lower, upper);
+            ApplyHintOffset(camera);
+        }
+
+        public void ReleaseHintSpace(float dt)
+        {
+            if (canvas == null) return;
+            RemoveHintOffset(); hintReleasing = true;
+            hintShift *= Mathf.Exp(-8f * Mathf.Max(0f, dt));
+            if (Mathf.Abs(hintShift) < 0.00001f) hintShift = 0f;
+            ApplyHintOffset(head != null ? head.GetComponent<Camera>() : null);
+        }
+
+        private void RemoveHintOffset()
+        {
+            if (panel != null) panel.localPosition -= hintLocalOffset;
+            hintLocalOffset = Vector3.zero;
+        }
+
+        private void ApplyHintOffset(Camera camera)
+        {
+            if (camera == null || hintShift == 0f) return;
+            Vector3 delta = canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                ? Vector3.up * (hintShift * Screen.height)
+                : camera.transform.up * (hintShift * 2f * camera.WorldToViewportPoint(panel.position).z
+                    * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad));
+            hintLocalOffset = panel.parent.InverseTransformVector(delta);
+            panel.localPosition += hintLocalOffset;
         }
 
         private void Localize()

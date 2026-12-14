@@ -29,7 +29,7 @@ using Object = UnityEngine.Object;
 
 namespace EyesOnTheLight.EditorTools
 {
-    /// <summary>Rebuildable placeholder scenes. All generated asset paths and GUIDs remain stable on rerun.</summary>
+    /// <summary>Legacy construction helpers. Saved scenes, prefabs and assets are the source of truth; generation is disabled.</summary>
     public static partial class SceneBuilder
     {
         public const string SceneFolder = "Assets/_Project/Scenes";
@@ -69,69 +69,13 @@ namespace EyesOnTheLight.EditorTools
             public List<StageSection> stages;
         }
 
-        [MenuItem("Eyes on the Light/2. Build All Scenes")]
-        public static void BuildAllScenes() => BuildAll.Run();
+        // Saved scenes and their referenced assets are hand-owned. This legacy entry point
+        // deliberately fails before imports, asset writes or scene changes can occur.
+        public static void BuildAllScenes() => Build();
 
-        /// <summary>Requires already compiled samples; tests call this directly, never importing scripts mid-test.</summary>
         public static void Build()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
-                throw new InvalidOperationException("Leave Play mode before building scenes.");
-            XRProjectSetup.EnsureRuntimeShaders();
-            XriSamples.RequireImported();
-            var rigPrefab = XriSamples.FindPrefab("XR Origin (XR Rig)", "Starter Assets");
-            var rayPrefab = XriSamples.FindPrefab("Ray Interactor", "Starter Assets");
-            var simulatorPrefab = XriSamples.SimulatorPrefab();
-            EnsureFolder(SceneFolder);
-            EnsureFolder(GeneratedFolder);
-            CreateAudioCatalog();
-            Palette palette = CreateAssets();
-            for (int index = 0; index < ScenePaths.Length; index++)
-            {
-                Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                bool storm = index == 1 || index == 2;
-                CreateEnvironment(index, palette, out WeatherController weather);
-                new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
-                Rig rig = CreateRig(rigPrefab, rayPrefab, index);
-                GameObject simulator = (GameObject)PrefabUtility.InstantiatePrefab(simulatorPrefab);
-                simulator.name = "XR Simulator (Editor Only)";
-                simulator.tag = "EditorOnly";
-                simulator.AddComponent<EditorOnlySimulator>();
-                var subtitles = new GameObject("Subtitle").AddComponent<Subtitle>();
-                subtitles.Configure(rig.head);
-                WorldSpaceUI.EnsureEventSystem();
-
-                // Only S0 serializes SceneFlow. Other scenes resolve its persistent instance at runtime.
-                if (index == 0)
-                {
-                    var flow = new GameObject("SceneFlow (Persistent)").AddComponent<SceneFlow>();
-                    var shore = CreateShore(rig, palette);
-                    var title = new GameObject("TitleMenu").AddComponent<TitleMenu>();
-                    title.shore = shore;
-                    title.Configure(flow, rig.head, subtitles);
-                }
-                else if (index == 1) CreateBoat(rig, subtitles, weather, palette);
-                else if (index == 2) CreateWalking(rig, palette);
-                else CreateEnding(rig, subtitles, weather, palette);
-
-                if (index == 1) CreateIdyllicLake(rig, GameObject.Find("Boat Root").transform);
-                CreateStormSea(index, rig);
-
-                var prompts = new GameObject("Interaction Prompts").AddComponent<InteractionPrompt>();
-                prompts.Configure(rig.head);
-
-                weather.stormOnStart = storm;
-                // Preserve prefab overrides on rig children and on its newly configured rays.
-                foreach (var root in scene.GetRootGameObjects())
-                    foreach (Component component in root.GetComponentsInChildren<Component>(true))
-                        if (component != null && PrefabUtility.IsPartOfPrefabInstance(component))
-                            PrefabUtility.RecordPrefabInstancePropertyModifications(component);
-                if (!EditorSceneManager.SaveScene(scene, ScenePaths[index]))
-                    throw new InvalidOperationException("Could not save " + ScenePaths[index]);
-            }
-            EditorBuildSettings.scenes = ScenePaths.Select(p => new EditorBuildSettingsScene(p, true)).ToArray();
-            AssetDatabase.SaveAssets();
-            EditorSceneManager.OpenScene(ScenePaths[0], OpenSceneMode.Single);
+            throw new InvalidOperationException("Scenes are editor-owned. Open a saved scene from Eyes on the Light/장면 열기 and save with Ctrl+S. Code generation is disabled.");
         }
 
         public static void EnsureFolder(string path)
@@ -169,6 +113,12 @@ namespace EyesOnTheLight.EditorTools
             rig.origin.Camera.farClipPlane = 1200f;
             var cameraData = rig.origin.Camera.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing = true;
+            if (index == 0)
+            {
+                // Idyllic water uses DepthFade and Scene Color for its shoreline/refraction.
+                cameraData.requiresDepthOption = CameraOverrideOption.On;
+                cameraData.requiresColorOption = CameraOverrideOption.On;
+            }
             cameraData.volumeLayerMask = 1; // Generated global volumes are on Default.
             root.transform.position = Vector3.zero;
 
@@ -318,12 +268,12 @@ namespace EyesOnTheLight.EditorTools
                 sky.GetComponent<Renderer>().receiveShadows = false;
                 fallbackSky = sky.GetComponent<Renderer>();
             }
-            var water = Model(WaterModels[index], null, Vector3.zero, Vector3.zero, 1f, palette);
+            var water = index == 0 ? CreateS0Lake() : Model(WaterModels[index], null, Vector3.zero, Vector3.zero, 1f, palette);
             water.name = "Water (" + WaterModels[index] + ")";
             foreach (var renderer in water.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = ShadowCastingMode.Off;
             var volume = new GameObject("Global URP Volume").AddComponent<Volume>();
             volume.isGlobal = true;
-            volume.sharedProfile = palette.environment;
+            volume.sharedProfile = index == 0 ? S0EnvironmentProfile() : palette.environment;
             volume.weight = 1f;
 
             ParticleSystem rain = null;
@@ -368,6 +318,8 @@ namespace EyesOnTheLight.EditorTools
 
         private static float ShoreHeight(GameObject shore, Vector3 position)
         {
+            var terrain = shore.GetComponent<Terrain>();
+            if (terrain != null) return terrain.SampleHeight(position) + terrain.transform.position.y;
             float height = float.NegativeInfinity;
             foreach (var filter in shore.GetComponentsInChildren<MeshFilter>())
             {
@@ -547,14 +499,13 @@ namespace EyesOnTheLight.EditorTools
             effect.handVisual = CreateHand(effect.transform, palette.glow);
             effect.handVisual.SetActive(false);
             UnityEventTools.AddPersistentListener(rig.sink.OnRescued, effect.Show);
-            CreateIdyllicWalking(rig, target);
         }
 
         private static void CreateWalkingDecoration(Palette palette)
         {
             var root = new GameObject("Walking Scene Decoration").transform;
             // The wave spans ~17 m across its source X axis: yaw it along Z so the whole curl stays outside the lane.
-            Decor("WaveWall", new Vector3(-9f, 0f, 18f), new Vector3(0f, -90f, 0f), false);
+            CreateDecorativeStormWave(root);
             Decor("Barrel", new Vector3(6f, 0.12f, 12f), new Vector3(0f, 20f, 0f), true);
             Decor("Plank", new Vector3(-4f, 0.04f, 8f), new Vector3(0f, -25f, 0f), true);
 
@@ -957,7 +908,7 @@ namespace EyesOnTheLight.EditorTools
             art.barrel = Load("Barrel");
             art.mastFragment = Load("MastFragment");
             art.plank = Load("Plank");
-            art.waveWall = Load("WaveWall");
+            SaveStormWaveArt(art);
             art.lightning = Load("Lightning");
             EditorUtility.SetDirty(art);
         }

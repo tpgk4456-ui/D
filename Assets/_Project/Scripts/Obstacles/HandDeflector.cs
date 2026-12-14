@@ -18,7 +18,7 @@ namespace EyesOnTheLight.Obstacles
             Velocity = Vector3.zero;
             var sphere = GetComponent<SphereCollider>();
             sphere.isTrigger = true;
-            sphere.radius = 0.15f;
+            sphere.radius = ObstacleJudge.HandRadius;
             var body = GetComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
@@ -39,14 +39,10 @@ namespace EyesOnTheLight.Obstacles
         }
 
         private void OnEnable() { sampled = false; Velocity = Vector3.zero; }
-        private void OnTriggerEnter(Collider other) => HandleTrigger(other);
-        private void OnTriggerStay(Collider other) => HandleTrigger(other);
-
+        // Legacy sampler only. FlyingDebris judges frame sweeps from PoseHistory;
+        // physics timing must never create an extra, instantaneous deflection path.
         public void HandleTrigger(Collider other)
         {
-            if (other == null) return;
-            FlyingDebris debris = other.GetComponentInParent<FlyingDebris>();
-            if (debris != null) debris.TryDeflect(Velocity, transform.position);
         }
     }
 }

@@ -44,8 +44,8 @@ namespace EyesOnTheLight.Tests
             var colliders = model.GetComponentsInChildren<CapsuleCollider>(true);
             Assert.That(colliders.Length, Is.EqualTo(8), "The eight gameplay trunks must still block walking");
             Assert.That(model.GetComponentsInChildren<MeshRenderer>().Length, Is.EqualTo(1), "Keep one shore draw call");
-            var background = All<Transform>().Single(t => t.name == "Idyllic Background");
-            Assert.That(background.GetComponentsInChildren<Collider>(true), Is.Empty);
+            var background = All<Transform>().Single(t => t.name == "S0 Background");
+            Assert.That(background.GetComponentsInChildren<Collider>(true).Where(c => !(c is TerrainCollider)), Is.Empty);
             var trunks = anchors.Select(anchor => background.Find(anchor.name + " - Idyllic Tree")).ToArray();
             Assert.That(trunks.All(t => t != null), Is.True, "Every original trunk anchor gets its Idyllic replacement");
             var approaches = All<ShoreItem>().Select(ItemBounds).ToList();
@@ -60,7 +60,7 @@ namespace EyesOnTheLight.Tests
             for (int i = 0; i < trunks.Length; i++)
             {
                 var trunk = trunks[i];
-                Assert.That(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(trunk.gameObject)),
+                Assert.That(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromOriginalSource(trunk.gameObject)),
                     Does.StartWith("Assets/Idyllic Fantasy Nature/Prefabs/"));
                 Assert.That(Vector2.Distance(new Vector2(trunk.position.x, trunk.position.z),
                     new Vector2(anchors[i].position.x, anchors[i].position.z)), Is.LessThan(0.001f));

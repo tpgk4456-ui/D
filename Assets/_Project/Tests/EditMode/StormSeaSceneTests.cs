@@ -15,11 +15,11 @@ namespace EyesOnTheLight.Tests
     {
         private SceneSetup[] previous;
         [OneTimeSetUp]
-        public void Build()
+        public void OpenSavedScene()
         {
             previous = EditorSceneManager.GetSceneManagerSetup();
             XriSamples.RequireImported();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
         }
         [OneTimeTearDown]
         public void Restore()
@@ -41,7 +41,9 @@ namespace EyesOnTheLight.Tests
             Assert.That(renderers, Is.Not.Empty);
             bool storm = index == 1 || index == 2;
             Assert.That(renderers.All(r => r.enabled == !storm), Is.True);
-            Assert.That(renderers.All(r => r.sharedMaterial.shader.name == "EyesOnTheLight/VertexColorLowPoly"), Is.True);
+            var expectedShader = index == 0 ? AssetDatabase.LoadAssetAtPath<GameObject>(SceneBuilder.IdyllicWaterPrefabPath)
+                .GetComponent<MeshRenderer>().sharedMaterial.shader.name : "EyesOnTheLight/VertexColorLowPoly";
+            Assert.That(renderers.All(r => r.sharedMaterial.shader.name == expectedShader), Is.True);
             var visual = GameObject.Find("Storm Sea");
             if (!storm) { Assert.That(visual, Is.Null); return; }
             Assert.That(visual, Is.Not.Null);

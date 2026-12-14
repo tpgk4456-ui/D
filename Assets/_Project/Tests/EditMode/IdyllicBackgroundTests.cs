@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using EyesOnTheLight.Boat;
 using EyesOnTheLight.EditorTools;
 using EyesOnTheLight.Ending;
 using EyesOnTheLight.Scenery;
@@ -41,29 +40,25 @@ namespace EyesOnTheLight.Tests
         {
             EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[index], OpenSceneMode.Single);
             Physics.SyncTransforms();
-            return SceneManager.GetActiveScene().GetRootGameObjects().Single(r => r.name == "Idyllic Background").transform;
+            return SceneManager.GetActiveScene().GetRootGameObjects().SingleOrDefault(r => r.name == (index == 0 ? "S0 Background" : "Idyllic Background"))?.transform;
         }
 
-        private static Transform[] Instances(Transform root) => root.Cast<Transform>().ToArray();
+        private static Transform[] Instances(Transform root) => root.Cast<Transform>().Where(t => t.GetComponent<Terrain>() == null).ToArray();
         private static float DistanceXZ(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
 
         [TestCase(0)]
-        [TestCase(1)]
-        [TestCase(2)]
         [TestCase(3)]
         public void SavedBackgroundHasConnectedPackagePrefabsWithinBudgetAndNoPhysics(int index)
         {
             var root = Open(index);
             var instances = Instances(root);
             Assert.That(instances.Length, Is.InRange(41, 350));
-            if (index <= 2) Assert.That(instances.Length, Is.EqualTo(new[] { 251, 132, 156 }[index]),
-                "S0 unchanged; S1/S2 keep only their horizon scenery");
-            Assert.That(root.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Assert.That(root.GetComponentsInChildren<Collider>(true).Where(c => !(c is TerrainCollider)), Is.Empty);
             Assert.That(root.GetComponentsInChildren<Rigidbody>(true), Is.Empty);
             foreach (var instance in instances)
             {
                 Assert.That(PrefabUtility.IsAnyPrefabInstanceRoot(instance.gameObject), Is.True, instance.name);
-                var source = PrefabUtility.GetCorrespondingObjectFromSource(instance.gameObject);
+                var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(instance.gameObject);
                 Assert.That(source, Is.Not.Null, instance.name);
                 Assert.That(AssetDatabase.GetAssetPath(source), Does.StartWith("Assets/Idyllic Fantasy Nature/Prefabs/"));
                 Assert.That(instance.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, instance.name);
@@ -74,8 +69,6 @@ namespace EyesOnTheLight.Tests
         }
 
         [TestCase(0)]
-        [TestCase(1)]
-        [TestCase(2)]
         [TestCase(3)]
         public void SavedBackgroundUsesStaticBatchingAndDisablesDistantShadows(int index)
         {
@@ -135,21 +128,29 @@ namespace EyesOnTheLight.Tests
                 Assert.That(dawn.GetFloat("_Exposure"), Is.EqualTo(0.75f).Within(0.0001f));
                 Assert.That(Vector4.Distance(dawn.GetColor("_Tint"), new Color(0.85f, 0.61f, 0.64f, 1f)), Is.LessThan(0.002f));
             }
-            var globals = All<IdyllicVegetation>().Single();
-            Assert.That(globals.bendOrigin, Is.SameAs(All<XROrigin>().Single().Camera.transform));
-            Assert.That(globals.materials, Is.Not.Empty);
-            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
-                foreach (var material in renderer.sharedMaterials)
-                {
-                    Assert.That(material, Is.Not.Null);
-                    Assert.That(AssetDatabase.GetAssetPath(material),
-                        Does.StartWith(SceneBuilder.GeneratedFolder + "/Idyllic/S" + index + "/"));
-                    Assert.That(globals.materials, Does.Contain(material));
-                    if (!material.HasProperty("_Wind_Strength")) continue;
-                    Assert.That(material.GetFloat("_Wind_Strength"), Is.EqualTo(0.25f).Within(0.0001f));
-                    Assert.That(material.GetFloat("_Wind_Speed"), Is.EqualTo(0.14f).Within(0.0001f));
-                    Assert.That(material.GetFloat("_Wave_Scale"), Is.EqualTo(0.5f).Within(0.0001f));
-                }
+            if (index == 1 || index == 2)
+            {
+                Assert.That(root, Is.Null);
+                Assert.That(All<IdyllicVegetation>(), Is.Empty);
+            }
+            else
+            {
+                var globals = All<IdyllicVegetation>().Single();
+                Assert.That(globals.bendOrigin, Is.SameAs(All<XROrigin>().Single().Camera.transform));
+                Assert.That(globals.materials, Is.Not.Empty);
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                    foreach (var material in renderer.sharedMaterials)
+                    {
+                        Assert.That(material, Is.Not.Null);
+                        Assert.That(AssetDatabase.GetAssetPath(material),
+                            Does.StartWith(SceneBuilder.GeneratedFolder + "/Idyllic/S" + index + "/"));
+                        Assert.That(globals.materials, Does.Contain(material));
+                        if (!material.HasProperty("_Wind_Strength")) continue;
+                        Assert.That(material.GetFloat("_Wind_Strength"), Is.EqualTo(0.25f).Within(0.0001f));
+                        Assert.That(material.GetFloat("_Wind_Speed"), Is.EqualTo(0.14f).Within(0.0001f));
+                        Assert.That(material.GetFloat("_Wave_Scale"), Is.EqualTo(0.5f).Within(0.0001f));
+                    }
+            }
             if (index == 0)
             {
                 Assert.That(RenderSettings.sun.intensity, Is.InRange(1.1f, 1.3f));
@@ -259,7 +260,7 @@ namespace EyesOnTheLight.Tests
             {
                 float anchorSand = SandHeight(anchor.position);
                 Assert.That(float.IsNegativeInfinity(anchorSand), Is.False, anchor.name + " needs original sand support");
-                var tree = GameObject.Find("Idyllic Background").transform.Find(anchor.name + " - Idyllic Tree");
+                var tree = GameObject.Find("S0 Background").transform.Find(anchor.name + " - Idyllic Tree");
                 Assert.That(tree.GetComponentsInChildren<Renderer>(true).Min(r => r.bounds.min.y),
                     Is.EqualTo(anchorSand).Within(0.005f), anchor.name + " replacement sits on sand, not the old trunk base");
                 foreach (var local in derived.vertices)
@@ -308,14 +309,14 @@ namespace EyesOnTheLight.Tests
         public void ShoreGroundUsesIdyllicTriplanarTexturesAndBuildIncludesItsShader()
         {
             Open(0);
-            var ground = new[] { "Lakeshore", "S0 Mainland Land", "S0 Mainland Dressing", "Hills" }
+            var ground = new[] { "Lakeshore" }
                 .SelectMany(name => GameObject.Find(name).GetComponentsInChildren<MeshRenderer>(true)).ToArray();
             var materials = ground.SelectMany(r => r.sharedMaterials).Distinct().ToArray();
             var material = materials[0];
             Assert.That(material.shader.name, Is.EqualTo("EyesOnTheLight/IdyllicGroundTriplanar"));
             Assert.That(ShaderUtil.ShaderHasError(material.shader), Is.False,
                 string.Join("\n", ShaderUtil.GetShaderMessages(material.shader).Select(m => m.message)));
-            Assert.That(materials, Has.Length.EqualTo(4), "Separate terrain, beach, dirt path and rocks");
+            Assert.That(materials, Has.Length.EqualTo(1), "Retain the beach material; editable ground uses Terrain layers");
             foreach (var surface in materials)
             {
                 Assert.That(surface.shader, Is.SameAs(material.shader));
@@ -332,14 +333,7 @@ namespace EyesOnTheLight.Tests
                         Assert.That(AssetDatabase.GetAssetPath(texture), Does.StartWith("Assets/Idyllic Fantasy Nature/Textures/Ground/" + layer + "/"));
                     }
             }
-            foreach (var pair in new[] { ("Lakeshore", 1f), ("S0 Mainland Land", 0f), ("Hills", 0f) })
-            {
-                var surface = GameObject.Find(pair.Item1).GetComponentInChildren<MeshRenderer>().sharedMaterial;
-                Assert.That(surface.GetFloat("_SurfaceMode"), Is.EqualTo(pair.Item2), pair.Item1);
-                Assert.That(surface.GetFloat("_FlatShadingStrength"), Is.EqualTo(0.25f), pair.Item1);
-            }
-            var dressing = GameObject.Find("S0 Mainland Dressing").GetComponent<MeshRenderer>().sharedMaterials;
-            Assert.That(dressing.Select(m => m.GetFloat("_SurfaceMode")), Is.EqualTo(new[] { 3f, 2f }));
+            Assert.That(material.GetFloat("_SurfaceMode"), Is.EqualTo(1));
             // Material.FindPass resolves against the fallback under -nographics; read the authored passes instead.
             var subshader = ShaderUtil.GetShaderData(material.shader).GetSerializedSubshader(0);
             var passNames = Enumerable.Range(0, subshader.PassCount).Select(i => subshader.GetPass(i).Name).ToArray();
@@ -351,10 +345,10 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void GroundRenderNormalsJoinSplitVerticesAndHillsKeepOriginalGeometry()
+        public void BeachRenderNormalsJoinSplitVertices()
         {
             Open(0);
-            foreach (string name in new[] { "Lakeshore", "S0 Mainland Land", "Hills" })
+            foreach (string name in new[] { "Lakeshore" })
             {
                 var mesh = GameObject.Find(name).GetComponentInChildren<MeshFilter>().sharedMesh;
                 var vertices = mesh.vertices;
@@ -367,52 +361,7 @@ namespace EyesOnTheLight.Tests
                     foreach (int i in group)
                         Assert.That(Vector3.Dot(normals[i], normals[group.First()]), Is.GreaterThan(0.9999f), name);
             }
-            var hills = GameObject.Find("Hills").GetComponentInChildren<MeshFilter>().sharedMesh;
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(SceneBuilder.ArtFolder + "/Models/Hills.fbx")
-                .GetComponentInChildren<MeshFilter>().sharedMesh;
-            Assert.That(AssetDatabase.GetAssetPath(hills), Does.StartWith(SceneBuilder.GeneratedFolder + "/Idyllic/"));
-            var original = ReadMesh(source);
-            var derived = ReadMesh(hills);
-            Assert.That(derived.vertices, Is.EqualTo(original.vertices));
-            Assert.That(derived.triangles, Is.EqualTo(original.triangles));
-            Assert.That(derived.colors, Is.EqualTo(original.colors));
-        }
 
-        [Test]
-        public void LakeHorizonSceneryClearsTravelAndFinalReveal()
-        {
-            var root = Open(1);
-            Vector3 boat = GameObject.Find("Boat Root").transform.position;
-            Vector3 end = boat + Vector3.forward * BoatSpeedModel.DefaultRouteLength;
-            var lakeRenderers = GameObject.Find("Water (Water_Storm_Boat)").GetComponentsInChildren<Renderer>();
-            var lake = lakeRenderers[0].bounds;
-            foreach (var renderer in lakeRenderers.Skip(1)) lake.Encapsulate(renderer.bounds);
-            int cliffs = 0, trees = 0;
-            foreach (var instance in Instances(root))
-            {
-                string source = PrefabName(instance);
-                var renderers = instance.GetComponentsInChildren<Renderer>(true);
-                var bounds = renderers[0].bounds;
-                foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
-                bool travel = bounds.max.z >= boat.z && bounds.min.z <= end.z + BoatSpeedModel.MaximumCoastDistance
-                    && bounds.max.x > boat.x - 8f && bounds.min.x < boat.x + 8f;
-                Assert.That(travel, Is.False, instance.name + " enters the travel corridor");
-                bool reveal = bounds.max.z >= end.z && bounds.min.z <= end.z + 140f + BoatSpeedModel.MaximumCoastDistance
-                    && bounds.max.x >= end.x - 140f && bounds.min.x <= end.x + 140f;
-                Assert.That(reveal, Is.False, instance.name + " enters the final reveal corridor");
-                Assert.That(bounds.min.x, Is.GreaterThanOrEqualTo(lake.min.x));
-                Assert.That(bounds.max.x, Is.LessThanOrEqualTo(lake.max.x));
-                Assert.That(bounds.min.z, Is.GreaterThanOrEqualTo(lake.min.z));
-                Assert.That(bounds.max.z, Is.LessThanOrEqualTo(lake.max.z));
-                if (source.StartsWith("Cliff_", StringComparison.Ordinal)) cliffs++;
-                else
-                {
-                    Assert.That(source.StartsWith("Fir_", StringComparison.Ordinal)
-                        || source.StartsWith("BroadleafTree_", StringComparison.Ordinal), Is.True, source);
-                    trees++;
-                }
-            }
-            Assert.That(cliffs, Is.EqualTo(33)); Assert.That(trees, Is.EqualTo(99));
         }
 
         [Test]
@@ -446,13 +395,13 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void RebuildKeepsAllBackgroundPlacementsAndPrefabSourcesIdentical()
+        public void ReopeningKeepsAllBackgroundPlacementsAndPrefabSourcesIdentical()
         {
             Open(0);
             var lakeshore = GameObject.Find("Lakeshore").GetComponentInChildren<MeshFilter>().sharedMesh;
             string groundGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(lakeshore));
             var meshBefore = ReadMesh(lakeshore);
-            var before = Enumerable.Range(0, 4).Select(index =>
+            var before = new[] { 0, 3 }.ToDictionary(index => index, index =>
             {
                 var instances = Instances(Open(index));
                 return new
@@ -460,10 +409,10 @@ namespace EyesOnTheLight.Tests
                     names = instances.Select(t => t.name).ToArray(),
                     transforms = instances.Select(t => t.localToWorldMatrix).ToArray(),
                     sources = instances.Select(t => AssetDatabase.GetAssetPath(
-                        PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject))).ToArray()
+                        PrefabUtility.GetCorrespondingObjectFromOriginalSource(t.gameObject))).ToArray()
                 };
-            }).ToArray();
-            SceneBuilder.Build();
+            });
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
             Open(0);
             var rebuiltMesh = GameObject.Find("Lakeshore").GetComponentInChildren<MeshFilter>().sharedMesh;
             Assert.That(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(rebuiltMesh)), Is.EqualTo(groundGuid));
@@ -471,13 +420,18 @@ namespace EyesOnTheLight.Tests
             Assert.That(meshAfter.vertices, Is.EqualTo(meshBefore.vertices));
             Assert.That(meshAfter.colors, Is.EqualTo(meshBefore.colors));
             Assert.That(meshAfter.triangles, Is.EqualTo(meshBefore.triangles));
-            for (int index = 0; index < 4; index++)
+            foreach (int index in new[] { 0, 3 })
             {
                 var instances = Instances(Open(index));
                 Assert.That(instances.Select(t => t.name), Is.EqualTo(before[index].names));
                 Assert.That(instances.Select(t => t.localToWorldMatrix), Is.EqualTo(before[index].transforms));
                 Assert.That(instances.Select(t => AssetDatabase.GetAssetPath(
-                    PrefabUtility.GetCorrespondingObjectFromSource(t.gameObject))), Is.EqualTo(before[index].sources));
+                    PrefabUtility.GetCorrespondingObjectFromOriginalSource(t.gameObject))), Is.EqualTo(before[index].sources));
+            }
+            foreach (int index in new[] { 1, 2 })
+            {
+                Open(index);
+                AssertOpenSeaHasNoNature();
             }
         }
 
@@ -499,51 +453,39 @@ namespace EyesOnTheLight.Tests
             return bounds;
         }
 
-        private static string PrefabName(Transform instance) => PrefabUtility.GetCorrespondingObjectFromSource(instance.gameObject).name;
+        private static string PrefabName(Transform instance) => PrefabUtility.GetCorrespondingObjectFromOriginalSource(instance.gameObject).name;
         private static bool WaterPlant(string name) => name.StartsWith("LilyPads_", StringComparison.Ordinal)
             || name.StartsWith("Waterlily_", StringComparison.Ordinal) || name.StartsWith("Reeds_", StringComparison.Ordinal)
             || name.StartsWith("Cattail_", StringComparison.Ordinal);
 
         [TestCase(1)]
         [TestCase(2)]
-        public void OpenSeaContainsNoWaterPlantsGrassFlowersOrSmallRocksAnywhereInScene(int index)
+        public void OpenSeaHasNoNatureRootsOrPackageNatureRenderers(int index)
         {
             Open(index);
-            var forbidden = new[] { "LilyPads_", "Waterlily_", "Reeds_", "Cattail_", "FloatingLeafs",
-                "Rock_Small", "Stones_", "Grass", "Plant", "Flower" };
-            var instances = All<Transform>().Where(t => PrefabUtility.IsAnyPrefabInstanceRoot(t.gameObject)).ToArray();
-            Assert.That(instances.Length, Is.GreaterThan(100), "Inspect the populated, generated scene");
-            foreach (var instance in instances)
-            {
-                string source = PrefabName(instance);
-                Assert.That(forbidden.Any(prefix => source.StartsWith(prefix, StringComparison.Ordinal)),
-                    Is.False, instance.name + " uses forbidden open-sea prefab " + source);
-            }
+            AssertOpenSeaHasNoNature();
         }
 
-        [Test]
-        public void WalkingHorizonSceneryClearsTheEntireRouteAndBeacon()
+        private static void AssertOpenSeaHasNoNature()
         {
-            var instances = Instances(Open(2));
-            var head = All<XROrigin>().Single().Camera.transform.position;
-            var beacon = GameObject.Find("Jesus Light Target").transform.position;
-            int cliffs = 0, trees = 0;
-            foreach (var instance in instances)
+            Assert.That(All<Transform>().Where(t => t.name == "Idyllic Background"
+                || t.name == "Idyllic Vegetation Globals"), Is.Empty);
+            Assert.That(All<IdyllicVegetation>(), Is.Empty);
+            var renderers = All<Renderer>();
+            Assert.That(renderers, Is.Not.Empty, "Inspect the populated, generated scene");
+            foreach (var renderer in renderers)
             {
-                string name = PrefabName(instance);
-                var bounds = RendererBounds(instance);
-                bool intersects = bounds.max.x >= -60f && bounds.min.x <= 60f
-                    && bounds.max.z >= -20f && bounds.min.z <= 260f;
-                Assert.That(intersects, Is.False, name + " enters the full walking/beacon corridor");
-                Vector3 sight = beacon - head;
-                Assert.That(bounds.Contains(head) || bounds.IntersectRay(new Ray(head, sight.normalized), out float distance)
-                    && distance <= sight.magnitude, Is.False, name + " blocks the beacon sightline");
-                Assert.That(DistanceXZ(instance.position, Vector3.zero), Is.InRange(160f, 400f), name);
-                if (name.StartsWith("Cliff_", StringComparison.Ordinal)) cliffs++;
-                else { Assert.That(name.StartsWith("Fir_", StringComparison.Ordinal) || name.StartsWith("BroadleafTree_", StringComparison.Ordinal), Is.True, name); trees++; }
+                var source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(renderer);
+                Assert.That(AssetDatabase.GetAssetPath(source),
+                    Does.Not.StartWith("Assets/Idyllic Fantasy Nature/Prefabs/"), renderer.name);
+                Assert.That(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(renderer) ?? string.Empty,
+                    Does.Not.StartWith("Assets/Idyllic Fantasy Nature/Prefabs/"), renderer.name);
+                var filter = renderer.GetComponent<MeshFilter>();
+                var mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh
+                    : filter != null ? filter.sharedMesh : null;
+                Assert.That(AssetDatabase.GetAssetPath(mesh),
+                    Does.Not.StartWith("Assets/Idyllic Fantasy Nature/"), renderer.name + " mesh");
             }
-            Assert.That(cliffs, Is.GreaterThan(20));
-            Assert.That(trees, Is.GreaterThan(40));
         }
 
         [Test]

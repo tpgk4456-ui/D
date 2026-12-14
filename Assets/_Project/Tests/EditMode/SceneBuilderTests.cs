@@ -29,13 +29,13 @@ namespace EyesOnTheLight.Tests
         private SceneSetup[] previousScenes;
 
         [OneTimeSetUp]
-        public void BuildScenes()
+        public void OpenSavedScenes()
         {
             previousScenes = EditorSceneManager.GetSceneManagerSetup();
             // Importing scripts here would invalidate the test runner through a domain reload.
-            // Orchestrator runs BuildAll.Run (and its requested rerun) before starting EditMode tests.
+            // Saved scenes are opened without saving; tests must preserve hand edits.
             XriSamples.RequireImported();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
         }
 
         [OneTimeTearDown]
@@ -85,10 +85,11 @@ namespace EyesOnTheLight.Tests
             Assert.That(skybox.shader, Is.SameAs(packageSky.shader));
             Assert.That(skybox.GetTexture("_Tex"), Is.Not.Null);
             Assert.That(skybox.GetTexture("_Tex"), Is.SameAs(packageSky.GetTexture("_Tex")));
-            // Imported water remains the stable collision/sampling surface in every scene.
-            var water = All<MeshRenderer>().Where(r => r.transform.root.name.StartsWith("Water (")).ToArray();
+            // S0 uses the smooth Idyllic lake; the other scenes retain their imported sampling surfaces.
+            var water = All<MeshRenderer>().Where(r => r.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Water ("))).ToArray();
             Assert.That(water, Is.Not.Empty);
-            string waterShader = "EyesOnTheLight/VertexColorLowPoly";
+            string waterShader = index == 0 ? AssetDatabase.LoadAssetAtPath<GameObject>(SceneBuilder.IdyllicWaterPrefabPath)
+                .GetComponent<MeshRenderer>().sharedMaterial.shader.name : "EyesOnTheLight/VertexColorLowPoly";
             Assert.That(water.All(r => r.sharedMaterial != null && r.sharedMaterial.shader.name == waterShader
                 && AssetDatabase.Contains(r.sharedMaterial)), Is.True);
             Assert.That(water.All(r => r.enabled == (index == 0 || index == 3)), Is.True);
@@ -792,12 +793,12 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void RebuildKeepsGeneratedAssetGuidsAndSceneOrder()
+        public void ReopeningKeepsAssetGuidsAndSceneOrder()
         {
             var paths = AssetDatabase.FindAssets("", new[] { SceneBuilder.GeneratedFolder, SceneBuilder.SceneFolder })
                 .Select(AssetDatabase.GUIDToAssetPath).Where(p => !AssetDatabase.IsValidFolder(p)).OrderBy(p => p).ToArray();
             var guids = paths.Select(AssetDatabase.AssetPathToGUID).ToArray();
-            SceneBuilder.Build();
+            EditorSceneManager.OpenScene(SceneBuilder.ScenePaths[0], OpenSceneMode.Single);
             Assert.That(paths.Select(AssetDatabase.AssetPathToGUID), Is.EqualTo(guids));
             Assert.That(EditorBuildSettings.scenes.Select(s => s.path), Is.EqualTo(SceneBuilder.ScenePaths));
             var rebuiltPaths = AssetDatabase.FindAssets("", new[] { SceneBuilder.GeneratedFolder, SceneBuilder.SceneFolder })

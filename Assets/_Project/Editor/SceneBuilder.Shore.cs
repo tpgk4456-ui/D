@@ -22,8 +22,6 @@ namespace EyesOnTheLight.EditorTools
             var shift = new Vector3(2f, 0f, -2f);
             var shoreModel = Model("Lakeshore", null, shift, Vector3.zero, 1f, palette);
             foreach (var renderer in shoreModel.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = palette.shoreBeach;
-            var hills = Model("Hills", null, shift, Vector3.zero, 1f, palette);
-            foreach (var renderer in hills.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = palette.shoreLowPoly;
             var scene = new GameObject("Shore Departure Quests").AddComponent<ShoreSceneController>();
             scene.origin = rig.origin.transform;
             scene.head = rig.head;
@@ -32,11 +30,12 @@ namespace EyesOnTheLight.EditorTools
             scene.walkArea = CreateSandArea(shoreModel, rig);
             UnityEventTools.AddPersistentListener(scene.walkArea.GetComponent<TeleportationArea>().teleporting, scene.Teleported);
             var sand = scene.walkArea.gameObject;
-            CreateShoreMainland(shoreModel, hills, scene.walkArea, palette);
+            var background = CreateS0Terrain(shoreModel, scene.walkArea, palette);
+            var hills = background.GetComponentInChildren<Terrain>().gameObject;
             rig.origin.transform.SetPositionAndRotation(new Vector3(0, ShoreHeight(sand, Vector3.zero), 0), Quaternion.Euler(0, 20, 0));
 
             // Bring the bow within arm's reach of dry sand while retaining the title composition.
-            // Measured against Water_Day: even the end floorboards clear the lake at the bob trough.
+            // The Idyllic lake retains Water_Day's zero rest height; end floorboards clear it at the bob trough.
             // The keel remains submerged; moving the root keeps hull, sockets and cargo together.
             var boat = Model("Boat_Calm", null, new Vector3(3.5f, 0.23f, 6.2f), new Vector3(0, -67, 0), 0.65f, palette);
             scene.boat = boat.transform;
@@ -121,7 +120,7 @@ namespace EyesOnTheLight.EditorTools
                     basket.transform.position += Vector3.up * height * level;
                 }
             CreateShoreLookPoints(scene, hills, sand, palette);
-            CreateIdyllicShore(shoreModel, hills, scene);
+            CompleteS0Background(shoreModel, background, scene);
             return scene;
         }
 

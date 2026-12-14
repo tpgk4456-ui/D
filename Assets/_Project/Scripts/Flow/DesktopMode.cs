@@ -85,6 +85,8 @@ namespace EyesOnTheLight.Flow
         private float yaw, pitch;
         private Vector2 pose; // x = lean, y = height
         private float punchTime = -1f;
+        private Vector3? punchTarget;
+        public const float DeflectReach = 1.6f;
         private bool showHelp;
         public bool HelpVisible => showHelp;
         public bool ControlsTagVisible => !showHelp && Time.unscaledTime - sceneStarted < 8f;
@@ -259,6 +261,25 @@ namespace EyesOnTheLight.Flow
                 if (Vector3.Angle(cam.transform.forward, toLight) < 12f && storm.ChooseLight()) return;
             }
             if (shore != null && shore.SelectBoat(new Ray(cam.transform.position, cam.transform.forward))) return;
+            BeginDeflect();
+        }
+
+        // Select a reachable target, then feed a real synthetic hand path to PoseHistory.
+        // No result/event is granted here; the same swept judge decides XR and desktop hits.
+        public void BeginDeflect()
+        {
+            punchTarget = null;
+            float nearest = DeflectReach;
+            foreach (var debris in FindObjectsByType<FlyingDebris>())
+            {
+                if (debris.Phase != ObstaclePhase.Active || debris.IsResolved
+                    || (debris.Context.gauge != null && debris.Context.gauge.Paused)) continue;
+                Vector3 delta = debris.transform.position - head.position;
+                if (Vector3.Dot(delta, head.forward) <= 0f || delta.magnitude > nearest) continue;
+                nearest = delta.magnitude;
+                punchTarget = rightHand != null && rightHand.parent != null
+                    ? rightHand.parent.InverseTransformPoint(debris.transform.position) : debris.transform.position;
+            }
             punchTime = 0f;
         }
 
@@ -275,6 +296,7 @@ namespace EyesOnTheLight.Flow
             if (rightHand == null) return;
             Vector3 rest = headLocal + yawRot * new Vector3(0.22f, -0.4f, 0.3f);
             Vector3 strike = headLocal + head.localRotation * new Vector3(0.05f, 0f, 0.65f);
+            if (punchTarget.HasValue) strike = punchTarget.Value;
             float t = 0f;
             if (punchTime >= 0f)
             {

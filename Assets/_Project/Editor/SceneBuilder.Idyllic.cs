@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using EyesOnTheLight.Boat;
 using EyesOnTheLight.Scenery;
 using EyesOnTheLight.Shore;
 using Unity.Collections;
@@ -272,6 +271,8 @@ namespace EyesOnTheLight.EditorTools
         private sealed class IdyllicLayout : IDisposable
         {
             public readonly Transform root;
+            public Terrain terrain;
+            public bool keepPackageMaterials;
             public readonly Vector3 playerStart;
             public readonly System.Random random;
             public readonly List<MeshCollider> ground = new List<MeshCollider>();
@@ -286,9 +287,9 @@ namespace EyesOnTheLight.EditorTools
             // Scene-specific policies use all renderer bounds, including every LOD.
             public Func<Bounds, string, bool> boundsClear;
 
-            public IdyllicLayout(int sceneIndex, Vector3 start, Vector3 boat, ShoreSceneController shoreScene = null)
+            public IdyllicLayout(int sceneIndex, Vector3 start, Vector3 boat, ShoreSceneController shoreScene = null, Transform existingRoot = null)
             {
-                root = new GameObject("Idyllic Background").transform;
+                root = existingRoot != null ? existingRoot : new GameObject("Idyllic Background").transform;
                 GameObjectUtility.SetStaticEditorFlags(root.gameObject, StaticEditorFlags.BatchingStatic);
                 playerStart = start;
                 boatPosition = boat;
@@ -343,6 +344,13 @@ namespace EyesOnTheLight.EditorTools
                 copy.CopyPropertiesFromMaterial(source);
                 copy.name = source.name + " (Idyllic Background)";
                 copy.enableInstancing = true;
+                if (materialFolder.EndsWith("/S0", StringComparison.Ordinal)
+                    && (source.name.StartsWith("Rock", StringComparison.Ordinal) || source.name.StartsWith("Stone", StringComparison.Ordinal))
+                    && copy.HasProperty("_ENABLE_COVERAGE"))
+                {
+                    copy.SetFloat("_ENABLE_COVERAGE", 1);
+                    copy.EnableKeyword("_ENABLE_COVERAGE");
+                }
                 materials.Add(source, copy);
                 return copy;
             }
@@ -445,7 +453,16 @@ namespace EyesOnTheLight.EditorTools
             // Authored gameplay trunks use their measured collider and the original approach
             // rule below. They must never pass through scatter/crowd/boarding rejection.
             if (layout.shore != null && !authoredTrunk && !IdyllicShoreClear(layout, position, footprint * scale, trunkAnchor)) return null;
-            if (!TryIdyllicGround(ground, position, ceiling, out var surface)) return null;
+            Vector3 surface;
+            if (layout.terrain != null && ReferenceEquals(ground, layout.ground))
+            {
+                var local = position - layout.terrain.transform.position;
+                var size = layout.terrain.terrainData.size;
+                if (local.x < 0 || local.z < 0 || local.x > size.x || local.z > size.z) return null;
+                surface = new Vector3(position.x, ShoreHeight(layout.terrain.gameObject, position), position.z);
+                if (surface.y < 0.03f || surface.y > ceiling) return null;
+            }
+            else if (!TryIdyllicGround(ground, position, ceiling, out surface)) return null;
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(IdyllicPrefab(name), layout.root);
             instance.transform.SetPositionAndRotation(surface, Quaternion.Euler(0f, yaw, 0f));
             instance.transform.localScale = Vector3.one * scale;
@@ -474,7 +491,7 @@ namespace EyesOnTheLight.EditorTools
             bool distant = Vector3.Distance(instance.transform.position, layout.playerStart) > 40f;
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
             {
-                renderer.sharedMaterials = renderer.sharedMaterials.Select(layout.CopyMaterial).ToArray();
+                if (!layout.keepPackageMaterials) renderer.sharedMaterials = renderer.sharedMaterials.Select(layout.CopyMaterial).ToArray();
                 if (distant) renderer.shadowCastingMode = ShadowCastingMode.Off;
             }
             layout.counts.TryGetValue(group, out int count);
@@ -515,29 +532,7 @@ namespace EyesOnTheLight.EditorTools
                     trunkAnchor: true, authoredTrunk: true);
                 if (tree == null) throw new InvalidOperationException("No shore surface under Idyllic trunk anchor: " + anchor.name);
                 tree.name = anchor.name + " - Idyllic Tree";
-                float floor = WorldMeshBounds(tree).min.y;
-                float radius = IdyllicTrunkBaseRadius(tree, floor);
-                // Match or reduce the original gameplay footprint by scaling the visible tree,
-                // rather than silently shrinking its collider inside a wider solid trunk.
-                float originalRadius = 0.115f * Mathf.Abs(anchor.lossyScale.x);
-                if (radius > originalRadius)
-                {
-                    tree.transform.localScale *= originalRadius / radius;
-                    tree.transform.position += Vector3.up * (floor - WorldMeshBounds(tree).min.y);
-                    radius = IdyllicTrunkBaseRadius(tree, floor);
-                }
-                var capsule = anchor.gameObject.AddComponent<CapsuleCollider>();
-                capsule.direction = 1;
-                capsule.radius = radius / Mathf.Max(Mathf.Abs(anchor.lossyScale.x), Mathf.Abs(anchor.lossyScale.z));
-                const float height = 1f;
-                capsule.height = height / Mathf.Abs(anchor.lossyScale.y);
-                capsule.center = anchor.InverseTransformPoint(new Vector3(anchor.position.x, floor + height * 0.5f, anchor.position.z));
-                foreach (var approach in approaches)
-                {
-                    var nearest = approach.ClosestPoint(new Vector3(anchor.position.x, approach.center.y, anchor.position.z));
-                    if (XZDistance(anchor.position, nearest) - radius < IdyllicTrunkClearance - 0.001f)
-                        throw new InvalidOperationException("Idyllic trunk violates original 1.25 m quest clearance: " + anchor.name);
-                }
+                FitShoreTrunk(tree, anchor, approaches);
             }
             // The oar remains at (-1, 0, .95). Add a small companion trunk on its inland side,
             // outside the same 1.5 m prop keepout, without relocating any original anchor.
@@ -545,6 +540,30 @@ namespace EyesOnTheLight.EditorTools
                 25f, 0.45f, sand, "oar companion", footprint: 0.22f, trunkAnchor: true);
             if (companion == null) throw new InvalidOperationException("Oar 1 companion tree requires safe dry ground.");
             companion.name = "Oar 1 Companion Tree";
+        }
+
+        private static void FitShoreTrunk(GameObject tree, Transform anchor, List<Bounds> approaches)
+        {
+            float floor = WorldMeshBounds(tree).min.y;
+            float radius = IdyllicTrunkBaseRadius(tree, floor);
+            float originalRadius = 0.115f * Mathf.Abs(anchor.lossyScale.x);
+            if (radius > originalRadius + 0.0001f)
+            {
+                tree.transform.localScale *= originalRadius / radius;
+                tree.transform.position += Vector3.up * (floor - WorldMeshBounds(tree).min.y);
+                radius = IdyllicTrunkBaseRadius(tree, floor);
+            }
+            var capsule = anchor.gameObject.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = radius / Mathf.Max(Mathf.Abs(anchor.lossyScale.x), Mathf.Abs(anchor.lossyScale.z));
+            capsule.height = 1f / Mathf.Abs(anchor.lossyScale.y);
+            capsule.center = anchor.InverseTransformPoint(new Vector3(anchor.position.x, floor + 0.5f, anchor.position.z));
+            foreach (var approach in approaches)
+            {
+                var nearest = approach.ClosestPoint(new Vector3(anchor.position.x, approach.center.y, anchor.position.z));
+                if (XZDistance(anchor.position, nearest) - radius < IdyllicTrunkClearance - 0.001f)
+                    throw new InvalidOperationException("Tree " + anchor.name + " blocks the quest approach at " + approach.center);
+            }
         }
 
         private static float IdyllicTrunkBaseRadius(GameObject tree, float floor)
@@ -588,100 +607,6 @@ namespace EyesOnTheLight.EditorTools
             approaches.AddRange(SceneComponents<ShoreDisciple>().Select(d => new Bounds(d.transform.position, Vector3.one * 0.6f)));
             return approaches;
         }
-
-        private static void CreateIdyllicShore(GameObject shoreModel, GameObject hills, ShoreSceneController shore)
-        {
-            // Run after the original sand/mainland/gameplay construction so their authored
-            // geometry and sampling stay unchanged. Only the Lakeshore render mesh is replaced.
-            RemoveBakedShoreTrees(shoreModel);
-            SmoothIdyllicHills(hills);
-            using var layout = new IdyllicLayout(0, shore.origin.position, shore.boat.position, shore);
-            layout.ground.Add(GameObject.Find("S0 Mainland Land").GetComponent<MeshCollider>());
-            layout.ground.Add(shore.walkArea.sand);
-            layout.Sample(shoreModel, layout.ground);
-            layout.Sample(hills, layout.ground);
-            CreateShoreTrunks(layout, shoreModel);
-            var random = layout.random;
-            Vector3 Inland(float near, float far, float zMin, float zMax)
-            {
-                float z = IdyllicRange(random, zMin, zMax);
-                return new Vector3(MainlandCoast(z) - IdyllicRange(random, near, far), 0, z);
-            }
-            ScatterIdyllic(layout, new[] { "BroadleafTree_01_Green", "BroadleafTree_03_Green", "WillowTree_01_Green", "BlossomTree_02" },
-                42, () => Inland(8, 65, -44, 56), 0.7f, 1.15f, "inland trees", footprint: 0.4f);
-            ScatterIdyllic(layout, new[] { "Fir_01", "Fir_03", "BroadleafTree_04_Green" },
-                32, () => Inland(22, 100, 64, 155), 1.0f, 1.8f, "hill trees", footprint: 0.45f);
-            ScatterIdyllic(layout, new[] { "Cliff_01", "Cliff_03", "Cliff_05" },
-                12, () => Inland(80, 190, 130, 260), 1.4f, 2.6f, "horizon cliffs", footprint: 5f, groundOffset: -0.8f);
-            ScatterIdyllic(layout, new[] { "Bush_01_01", "Bush_02_01", "Rock_Medium_01", "Rock_Small_02", "Stones_01" },
-                42, () => Inland(3, 36, -30, 65), 0.6f, 1.15f, "bushes and stones", footprint: 0.8f);
-            ScatterIdyllic(layout, new[] { "Grass_01", "Plant_02", "Plant_05", "FlowerMeadow_White", "FlowerMeadow_BluePurple", "FlowerMeadow_Pink" },
-                72, () => Inland(1.6f, 14, -22, 48), 0.5f, 1f, "inland meadows", footprint: 0.6f);
-            ScatterIdyllic(layout, new[] { "Reeds_01", "Cattail_01", "Cattail_02" }, 24,
-                () => { float z = IdyllicRange(random, 18, 44); return new Vector3(MainlandCoast(z) - IdyllicRange(random, 0.5f, 1.5f), 0, z); },
-                0.65f, 1f, "waterline reeds", footprint: 0.5f);
-            var lake = new List<MeshCollider>();
-            layout.Sample(GameObject.Find("Water (" + WaterModels[0] + ")"), lake);
-            ScatterIdyllic(layout, new[] { "LilyPads_01", "Waterlily_01", "FloatingLeafs_Green" }, 18,
-                () => { float z = IdyllicRange(random, 19, 42); return new Vector3(MainlandCoast(z) + IdyllicRange(random, 2, 5), 0, z); },
-                0.65f, 1.05f, "floating plants", lake, footprint: 0.6f, groundOffset: 0.025f);
-            layout.Finish(shore.head);
-        }
-
-        private static void CreateIdyllicLake(Rig rig, Transform boat)
-        {
-            using var layout = new IdyllicLayout(1, rig.origin.transform.position, boat.position);
-            var lake = new List<MeshCollider>();
-            var water = GameObject.Find("Water (" + WaterModels[1] + ")");
-            layout.Sample(water, lake);
-            Bounds lakeBounds = WorldMeshBounds(water);
-            Vector3 end = boat.position + Vector3.forward * BoatSpeedModel.DefaultRouteLength;
-            layout.boundsClear = (bounds, group) =>
-            {
-                bool travelClear = bounds.max.z < boat.position.z || bounds.min.z > end.z + BoatSpeedModel.MaximumCoastDistance
-                    || bounds.max.x <= boat.position.x - 8f || bounds.min.x >= boat.position.x + 8f;
-                bool inLake = bounds.min.x >= lakeBounds.min.x && bounds.max.x <= lakeBounds.max.x
-                    && bounds.min.z >= lakeBounds.min.z && bounds.max.z <= lakeBounds.max.z;
-                // Include any overshoot/glide as well as the nominal route endpoint.
-                bool revealClear = IdyllicRevealClear(bounds, end)
-                    && IdyllicRevealClear(bounds, end + Vector3.forward * BoatSpeedModel.MaximumCoastDistance);
-                return travelClear && inLake && revealClear;
-            };
-            var random = layout.random;
-            // A broken ring centred on the route midpoint, with a wide opening for the
-            // reveal at the END of the route. Every cliff/tree extent stays on the lake.
-            Vector3 centre = (boat.position + end) * 0.5f;
-            for (int sector = 0; sector < 33; sector++)
-            {
-                float angle = 60f + sector * 7.5f;
-                float radians = angle * Mathf.Deg2Rad;
-                float radius = IdyllicRange(random, 200f, 208f);
-                Vector3 point = centre + new Vector3(Mathf.Sin(radians), 0, Mathf.Cos(radians)) * radius;
-                var cliff = PlaceIdyllic(layout, "Cliff_0" + (sector % 5 + 1), point,
-                    angle + 180f, IdyllicRange(random, 1.8f, 2.2f), lake, "shoreline cliffs", groundOffset: -2.5f);
-                if (cliff == null) throw new InvalidOperationException("S1 shoreline sector failed clearance: " + sector);
-                var ledges = new List<MeshCollider>();
-                layout.Sample(cliff, ledges);
-                Bounds bounds = WorldMeshBounds(cliff);
-                Vector3 Ledge() => new Vector3(IdyllicRange(random, bounds.center.x - bounds.extents.x * 0.55f,
-                        bounds.center.x + bounds.extents.x * 0.55f), 0,
-                    IdyllicRange(random, bounds.center.z - bounds.extents.z * 0.55f, bounds.center.z + bounds.extents.z * 0.55f));
-                ScatterIdyllic(layout, new[] { "Fir_01", "Fir_03", "BroadleafTree_03_Green" },
-                    3, Ledge, 1.6f, 2.4f, "shoreline trees", ledges, footprint: 0.5f);
-            }
-            // Keep the sea open; only the distant cliff/tree ring dresses the horizon.
-            RequireCount("shoreline cliffs", 33); RequireCount("shoreline trees", 99);
-            layout.Finish(rig.head);
-
-            void RequireCount(string group, int expected)
-            {
-                layout.counts.TryGetValue(group, out int actual);
-                if (actual != expected) throw new InvalidOperationException("S1 " + group + ": expected " + expected + ", got " + actual);
-            }
-        }
-
-        private static bool IdyllicWalkingClear(Bounds bounds) =>
-            bounds.max.x < -60f || bounds.min.x > 60f || bounds.max.z < -20f || bounds.min.z > 260f;
 
         private static float IdyllicNearestXZ(Bounds bounds, Vector3 point) =>
             XZDistance(bounds.ClosestPoint(new Vector3(point.x, bounds.center.y, point.z)), point);
@@ -736,20 +661,19 @@ namespace EyesOnTheLight.EditorTools
             }
         }
 
-        private static void CreateIdyllicRing(IdyllicLayout layout, IList<MeshCollider> lake, bool dawn)
+        private static void CreateIdyllicRing(IdyllicLayout layout, IList<MeshCollider> lake)
         {
             var random = layout.random;
-            int sectors = dawn ? 40 : 48;
+            const int sectors = 40;
             for (int sector = 0; sector < sectors; sector++)
             {
                 float angle = sector * (360f / sectors);
-                if (!dawn && Mathf.Abs(Mathf.DeltaAngle(0f, angle)) < 32f) continue;
-                float radius = dawn ? IdyllicRange(random, 172f, 188f) : IdyllicRange(random, 215f, 228f);
+                float radius = IdyllicRange(random, 172f, 188f);
                 float radians = angle * Mathf.Deg2Rad;
                 Vector3 point = layout.playerStart + new Vector3(Mathf.Sin(radians), 0, Mathf.Cos(radians)) * radius;
                 var cliff = PlaceIdyllic(layout, "Cliff_0" + (sector % 5 + 1), point, angle + 180f,
-                    dawn ? IdyllicRange(random, 1.7f, 2.2f) : IdyllicRange(random, 1.9f, 2.4f),
-                    lake, "shoreline cliffs", groundOffset: dawn ? -1.2f : -2.5f);
+                    IdyllicRange(random, 1.7f, 2.2f),
+                    lake, "shoreline cliffs", groundOffset: -1.2f);
                 if (cliff == null) continue;
                 var ledges = new List<MeshCollider>();
                 layout.Sample(cliff, ledges);
@@ -757,31 +681,11 @@ namespace EyesOnTheLight.EditorTools
                 Vector3 Ledge() => new Vector3(
                     IdyllicRange(random, bounds.center.x - bounds.extents.x * 0.55f, bounds.center.x + bounds.extents.x * 0.55f), 0,
                     IdyllicRange(random, bounds.center.z - bounds.extents.z * 0.55f, bounds.center.z + bounds.extents.z * 0.55f));
-                ScatterIdyllic(layout, dawn
-                        ? new[] { "BlossomTree_01", "BlossomTree_02", "WillowTree_01_Green", "BroadleafTree_03_Green" }
-                        : new[] { "Fir_01", "Fir_03", "BroadleafTree_03_Green" },
-                    3, Ledge, dawn ? 0.95f : 1.6f, dawn ? 1.45f : 2.4f, "shoreline trees", ledges, footprint: 0.5f);
-                if (dawn)
-                    ScatterIdyllic(layout, new[] { "FlowerMeadow_White", "FlowerMeadow_Pink", "FlowerMeadow_BluePurple" },
-                        2, Ledge, 1.2f, 1.9f, "clifftop meadows", ledges, footprint: 0.6f);
+                ScatterIdyllic(layout, new[] { "BlossomTree_01", "BlossomTree_02", "WillowTree_01_Green", "BroadleafTree_03_Green" },
+                    3, Ledge, 0.95f, 1.45f, "shoreline trees", ledges, footprint: 0.5f);
+                ScatterIdyllic(layout, new[] { "FlowerMeadow_White", "FlowerMeadow_Pink", "FlowerMeadow_BluePurple" },
+                    2, Ledge, 1.2f, 1.9f, "clifftop meadows", ledges, footprint: 0.6f);
             }
-        }
-
-        private static void CreateIdyllicWalking(Rig rig, Transform target)
-        {
-            using var layout = new IdyllicLayout(2, rig.origin.transform.position,
-                GameObject.Find("Boat_Storm").transform.position);
-            layout.boundsClear = (bounds, group) =>
-            {
-                return IdyllicWalkingClear(bounds) && IdyllicSegmentClear(bounds, rig.head.position, target.position)
-                    && IdyllicNearestXZ(bounds, layout.playerStart) >= 160f
-                    && IdyllicFarthestXZ(bounds, layout.playerStart) <= 400f;
-            };
-            var lake = new List<MeshCollider>();
-            layout.Sample(GameObject.Find("Water (" + WaterModels[2] + ")"), lake);
-            CreateIdyllicRing(layout, lake, false);
-            // The walking route and surrounding sea stay open below the horizon ring.
-            layout.Finish(rig.head);
         }
 
         private static void CreateIdyllicEnding(Rig rig, Transform jesus)
@@ -803,7 +707,7 @@ namespace EyesOnTheLight.EditorTools
             };
             var lake = new List<MeshCollider>();
             layout.Sample(GameObject.Find("Water (" + WaterModels[3] + ")"), lake);
-            CreateIdyllicRing(layout, lake, true);
+            CreateIdyllicRing(layout, lake);
             var random = layout.random;
             Vector3 Behind()
             {

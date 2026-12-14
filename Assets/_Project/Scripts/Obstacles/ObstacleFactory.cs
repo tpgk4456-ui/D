@@ -64,7 +64,7 @@ namespace EyesOnTheLight.Obstacles
                     {
                         var wave = root.AddComponent<SideWave>();
                         obstacle = wave;
-                        wave.telegraphDuration = 2f;
+                        wave.telegraphDuration = 1.2f;
                         wave.side = side;
                         Vector3 right = ctx.TrackingSpace != null ? ctx.TrackingSpace.right : Vector3.right;
                         right = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
@@ -76,8 +76,8 @@ namespace EyesOnTheLight.Obstacles
                         wave.activeVisual = Primitive(wave, "Sweeping wave", PrimitiveType.Cube,
                             Vector3.up, new Vector3(1f, 2f, 4f), new Color(0.05f, 0.3f, 0.5f));
                         // The wave model curls toward its local -Z; turn it to curl along the sweep direction.
-                        Dress(wave.activeVisual, Art?.waveWall, Vector3.zero,
-                            new Vector3(0f, side == ObstacleSide.Left ? -90f : 90f, 0f), new Vector3(0.25f, 0.45f, 0.4f));
+                        DressWave(wave.activeVisual, Art?.sideWaveMesh, 4f,
+                            side == ObstacleSide.Left ? -90f : 90f);
                         break;
                     }
                     case ObstacleType.Lightning:
@@ -97,21 +97,22 @@ namespace EyesOnTheLight.Obstacles
                     {
                         var wall = root.AddComponent<WaveWall>();
                         obstacle = wall;
-                        wall.telegraphDuration = 3f;
+                        wall.telegraphDuration = 1.5f;
                         root.transform.position = centre + forward * distance;
                         wall.approachEnd = centre + forward * 1.5f;
                         wall.passEnd = centre - forward * 1.5f;
                         // The same opaque wall is visible during both approach and passage, hiding the light.
                         wall.visualCue = wall.activeVisual = Primitive(wall, "Opaque wave wall", PrimitiveType.Cube,
-                            Vector3.up * 2f, new Vector3(12f, 4f, 3f), new Color(0.02f, 0.15f, 0.25f));
-                        Dress(wall.activeVisual, Art?.waveWall, Vector3.zero, Vector3.zero, new Vector3(0.68f, 0.85f, 0.8f));
+                            Vector3.up * (wall.bottomEdge + 1.3f), new Vector3(12f, 2.6f, wall.thickness), new Color(0.02f, 0.15f, 0.25f));
+                        DressWave(wall.activeVisual, Art?.wallMesh, 12f, 0f);
                         break;
                     }
                     default: throw new ArgumentOutOfRangeException(nameof(type), type, null);
                 }
                 // Floating debris always has no warning phase.
                 if (parameters.telegraphDuration >= 0f && type != ObstacleType.FloatingDebris)
-                    obstacle.telegraphDuration = parameters.telegraphDuration;
+                    obstacle.telegraphDuration = Mathf.Clamp(parameters.telegraphDuration,
+                        ObstacleJudge.MinimumTelegraph, ObstacleJudge.MaximumTelegraph);
                 obstacle.telegraphAudio = GameAudio.Source(root,
                     parameters.telegraphSound != null ? parameters.telegraphSound : GameAudio.Clip(GameAudio.WarningId(type)),
                     true, GameAudio.WarningVolume);
@@ -169,6 +170,23 @@ namespace EyesOnTheLight.Obstacles
             else proxy.art = instance;
             instance.SetActive(visual.activeInHierarchy);
             if (hidePrimitive) visual.GetComponent<Renderer>().enabled = false;
+        }
+
+        private static void DressWave(GameObject visual, Mesh mesh, float length, float yaw)
+        {
+            if (mesh == null || Art?.waveMaterial == null) return;
+            var wave = new GameObject(mesh.name + " (art)");
+            wave.layer = visual.layer;
+            wave.transform.SetParent(visual.transform.parent, false);
+            wave.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            wave.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = wave.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = Art.waveMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            wave.AddComponent<EyesOnTheLight.Scenery.StormWave>().length = length;
+            visual.AddComponent<ObstacleArtProxy>().art = wave;
+            wave.SetActive(visual.activeInHierarchy);
+            visual.GetComponent<Renderer>().enabled = false;
         }
 
         private static int CollisionLayer(int playerLayer)
