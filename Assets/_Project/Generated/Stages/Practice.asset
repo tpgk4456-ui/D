@@ -13,16 +13,16 @@ MonoBehaviour:
   m_Name: Practice Pattern
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstaclePattern
   entries:
-  - time: 5
+  - time: 0
     type: 0
     side: 2
     required: 1
     parameters:
       telegraphDuration: -1
-      spawnDistance: 6
+      spawnDistance: 3
       sideAngle: 90
       speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: f4029059b5b709746881018fcf346d77, type: 3}
 --- !u!114 &11400000
@@ -38,7 +38,7 @@ MonoBehaviour:
   m_Name: Practice
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: Practice
-  duration: 40
+  duration: 2.0952382
   startProgress: 0
-  endProgress: 0.12
+  endProgress: 0.08
   pattern: {fileID: -831003446542630326}

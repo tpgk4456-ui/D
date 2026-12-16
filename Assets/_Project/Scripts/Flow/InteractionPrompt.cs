@@ -34,6 +34,8 @@ namespace EyesOnTheLight.Flow
         private readonly Vector3[] corners = new Vector3[4];
         public const float NearMissDuration = 0.75f;
         private float nearMissUntil;
+        private readonly HeadsetPanelAnchor headsetAnchor = new HeadsetPanelAnchor();
+        private int shownFrame = -10;
 
         public void Configure(Transform cameraHead)
         {
@@ -136,7 +138,7 @@ namespace EyesOnTheLight.Flow
                         && Vector3.Distance(head.position, debris.transform.position) < 1.6f && Facing(debris.transform.position, 45f))
                     { Show(desktop ? "control_click" : "control_hand", "prompt_deflect"); return; }
                 // Looking at the light uses no button; keep that instruction in the HintCards.
-                if (desktop && walking.allowKeyboardDebug && !gauge.IsFocused && gauge.Spring > 0f)
+                if (desktop && walking.allowKeyboardDebug && gauge.Spring > 0f)
                     Show("control_r", "prompt_walk");
             }
             if (results != null && results.PanelCanvas != null && results.PanelCanvas.gameObject.activeInHierarchy)
@@ -215,6 +217,16 @@ namespace EyesOnTheLight.Flow
             action.text = Localization.Text(actionKey);
             action.fontSize = 48;
             PromptCanvas.gameObject.SetActive(true);
+            if (HeadsetUiMaterial.IsHeadset)
+            {
+                // Below barks and the rowing rings, following calmly like the story panels instead of being glued to the eyes.
+                PromptCanvas.transform.localScale = Vector3.one * (0.0016f * 1.5f / 1.8f);
+                headsetAnchor.Place(PromptCanvas.transform, head, 1.5f, -28f, Time.unscaledDeltaTime, Time.frameCount > shownFrame + 1);
+                shownFrame = Time.frameCount;
+                CurrentControlKey = controlKey;
+                CurrentActionKey = actionKey;
+                return;
+            }
             for (int side = 0; side < 2; side++)
             {
                 PromptCanvas.transform.SetPositionAndRotation(head.position + head.forward * 1.8f

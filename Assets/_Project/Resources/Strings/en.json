@@ -36,12 +36,12 @@
   "desktop_put_down": "[E] Put down",
   "desktop_place_boat": "[E] Place in boat",
   "desktop_pull_rope": "[E] Pull rope",
-  "desktop_help": "Mouse: look around\nClick: choose button / light, deflect debris\nR (looking away): swing arms to walk\nCtrl: duck   Q / E: lean left / right\nEnter: start / advance\nR: row (tap when the rings meet)\nL: choose approaching light   C: calibrate\nF10: English / Korean",
+  "desktop_help": "Mouse: look around\nClick: choose button / light\nR: swing arms to walk\nCtrl: duck   Q / E: lean left / right\nEnter: start / advance\nR: row (tap when the rings meet)\nL: choose approaching light   C: calibrate\nF10: English / Korean",
   "desktop_debug_help": "\nF5 / F6 / F7 / F8: S0 / S1 / S2 / S3\nTab: skip dialogue   F9: finish objective",
   "faith_label": "Faith",
   "spring": "Spring {0}%",
-  "focus_on": "<color=#ffd27a>Looking at the light (winding, standing)</color>",
-  "focus_off": "Looking away (ready to walk)",
+  "focus_on": "<color=#ffd27a>Looking at the light (winding)</color>",
+  "focus_off": "Looking away (unwinding)",
   "pose_duck": "Ducking",
   "pose_left": "Leaning left",
   "pose_right": "Leaning right",
@@ -88,5 +88,12 @@
   "control_swing": "Swing",
   "prompt_swing_row": "Pull on the beat",
   "rhythm_perfect": "Perfect!",
-  "rhythm_good": "Good"
+  "rhythm_good": "Good",
+  "hazard_wave_left": "← Wave from the left! Leave the white lane",
+  "hazard_wave_right": "Wave from the right! Leave the white lane →",
+  "hazard_lightning": "Lightning! Run outside the white circle",
+  "hazard_wall": "Huge wave! Duck and hold",
+  "hazard_wall_desktop": "Huge wave! Duck and hold (Ctrl)",
+  "hazard_barrel": "Barrel ahead! Turn to go around it",
+  "hazard_flying": "Flying debris! Knock it aside"
 }

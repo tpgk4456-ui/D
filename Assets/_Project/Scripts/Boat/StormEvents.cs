@@ -32,6 +32,7 @@ namespace EyesOnTheLight.Boat
         private GameObject ownedLight;
         private Vector3 horizon;
         private Vector3 destination;
+        private Vector3 revealOrigin;
         private float elapsed;
         public LightRevealModel Reveal { get; private set; } = new LightRevealModel();
         private BoatLightReveal revealVisual;
@@ -120,11 +121,11 @@ namespace EyesOnTheLight.Boat
             if (!LightRevealed) elapsed += dt;
             if (!LightRevealed && ((boatProgress != null && boatProgress.Model.HasReachedGoal) || elapsed >= timeout))
             { RevealLight(); return; }
-            if (CanChooseLight) { OnWaitingForSelection?.Invoke(dt); return; }
+            if (CanChooseLight) { ApplyRevealPosition(); OnWaitingForSelection?.Invoke(dt); return; }
             if (!LightRevealed) return;
             // Reveal itself pauses gameplay, so only an actual dialogue can freeze this visual clock.
             Reveal.Tick(dt, RevealPaused);
-            lightInteractable.transform.position = Vector3.Lerp(horizon, destination, Reveal.Approach);
+            ApplyRevealPosition();
             revealVisual?.Apply(Reveal.Brightness, Reveal.FigureOpacity);
             if (ownedMaterial != null) ownedMaterial.SetColor("_BaseColor", new Color(1.8f, 1.8f, 1.8f, Reveal.Brightness));
             if (Reveal.Arrived)
@@ -133,6 +134,16 @@ namespace EyesOnTheLight.Boat
                 if (!arrivalNotified) { arrivalNotified = true; OnLightArrived?.Invoke(); }
                 EnableSelectionIfReady();
             }
+        }
+
+        private void ApplyRevealPosition()
+        {
+            // Preserve 60 m even if a long reveal frame precedes the final coast update.
+            boatProgress?.GetComponent<BoatTravel>()?.Apply();
+            Vector3 currentOrigin = boat != null ? boat.position : transform.position;
+            Vector3 drift = currentOrigin - revealOrigin;
+            horizon += drift; destination += drift; revealOrigin = currentOrigin;
+            lightInteractable.transform.position = Vector3.Lerp(horizon, destination, Reveal.Approach);
         }
 
         public void AllowLightSelection()
@@ -157,8 +168,10 @@ namespace EyesOnTheLight.Boat
             // Reveal may run before LateUpdate; anchor it to this frame's actual travelled position.
             boatProgress?.GetComponent<BoatTravel>()?.Apply();
             Vector3 origin = boat != null ? boat.position : transform.position;
+            revealOrigin = origin;
             Vector3 forward = Vector3.ProjectOnPlane(boat != null ? boat.forward : transform.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward = Quaternion.AngleAxis(LightRevealModel.BearingDegrees, Vector3.up) * forward;
             horizon = origin + Vector3.up * 1.7f + forward * LightRevealModel.StartDistance;
             destination = origin + Vector3.up * 1.7f + forward * LightRevealModel.StopDistance;
             lightInteractable.transform.position = horizon;

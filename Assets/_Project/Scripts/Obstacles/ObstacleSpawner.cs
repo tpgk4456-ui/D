@@ -19,7 +19,7 @@ namespace EyesOnTheLight.Obstacles
         public bool UsesWalkProgress { get; private set; }
         public float WalkProgress => UsesWalkProgress
             ? Mathf.Clamp01(Vector3.Dot(player.head.position - walkStart, walkForward) / walkLength) : 0f;
-        public bool RequiredEncountersComplete => completedRequiredTypes.Count == 5;
+        public bool RequiredEncountersComplete => requiredTypes.IsSubsetOf(completedRequiredTypes);
         public IReadOnlyList<ObstacleBase> ActiveObstacles => active;
         public event Action<StageSection> OnSectionChanged;
         public event Action OnAllSectionsFinished;
@@ -40,9 +40,9 @@ namespace EyesOnTheLight.Obstacles
         {
             public ObstacleEntry entry;
             public ObstacleBase obstacle;
-            public float stopDistance;
         }
         private readonly List<RequiredEncounter> required = new List<RequiredEncounter>();
+        private readonly HashSet<ObstacleType> requiredTypes = new HashSet<ObstacleType>();
         private readonly HashSet<ObstacleType> completedRequiredTypes = new HashSet<ObstacleType>();
 
         public void ConfigureWalkProgress(Vector3 start, Vector3 target)
@@ -95,6 +95,11 @@ namespace EyesOnTheLight.Obstacles
             if (!resetStats) stats.AttachSink(player.sinkController);
             IsPlaying = true;
             completedRequiredTypes.Clear();
+            requiredTypes.Clear();
+            foreach (StageSection section in sections)
+                if (section.pattern != null)
+                    foreach (ObstacleEntry entry in section.pattern.entries)
+                        if (entry.required) requiredTypes.Add(entry.type);
             EnterSection(0);
         }
 
@@ -103,7 +108,7 @@ namespace EyesOnTheLight.Obstacles
             if (Paused || !IsPlaying || dt < 0f || float.IsNaN(dt) || float.IsInfinity(dt)) return;
             actionGap = Mathf.Max(0f, actionGap - dt);
             spawnGap = Mathf.Max(0f, spawnGap - dt);
-            if (actionObstacle != null && (actionObstacle.IsResolved || actionObstacle.IsComplete))
+            if (actionObstacle != null && actionObstacle.IsComplete)
             {
                 actionObstacle = null;
                 actionGap = ObstacleJudge.MinimumGap;
@@ -130,14 +135,13 @@ namespace EyesOnTheLight.Obstacles
 
         private void StepProgress(float dt)
         {
-            // Clamp before spawning, including after a very large desktop/XR movement step. A pending
-            // lesson therefore spawns at its trigger, rather than behind a player who crossed it.
-            float limit = CurrentSection.endProgress * walkLength;
-            foreach (ObstacleEntry entry in scheduled)
-                if (entry.required) limit = Mathf.Min(limit, TriggerDistance(entry));
+            // Cap travel four metres past the live hazard's far edge. Pending lessons
+            // and section boundaries must allow stopping short or running through.
+            float limit = walkLength; // The endpoint must remain reachable when the last hazard resolves.
             foreach (RequiredEncounter encounter in required)
-                if (encounter.entry.type != ObstacleType.FloatingDebris)
-                    limit = Mathf.Min(limit, encounter.stopDistance);
+                if (encounter.obstacle != null && !encounter.obstacle.IsComplete)
+                    limit = Mathf.Min(limit, encounter.obstacle.ForwardFarEdge(walkForward)
+                        - Vector3.Dot(walkStart, walkForward) + 4f);
             float distance = Vector3.Dot(player.head.position - walkStart, walkForward);
             if (distance > limit)
             {
@@ -154,14 +158,14 @@ namespace EyesOnTheLight.Obstacles
             for (int i = 0; i < scheduled.Count;)
             {
                 ObstacleEntry entry = scheduled[i];
-                bool progressDue = entry.required && WalkProgress * walkLength + 0.001f >= TriggerDistance(entry);
-                if (entry.time > sectionElapsed + 0.000001d && !progressDue) { i++; continue; }
+                bool progressDue = WalkProgress * walkLength + 0.001f >= TriggerDistance(entry);
+                if (!progressDue) { i++; continue; }
                 if (!CanSpawn(entry)) { i++; continue; }
                 scheduled.RemoveAt(i);
                 Spawn(entry);
             }
             if (WalkProgress + 0.00001f >= CurrentSection.endProgress && required.Count == 0
-                && !scheduled.Exists(entry => entry.required)) EnterSection(CurrentSectionIndex + 1);
+                && scheduled.Count == 0 && active.Count == 0) EnterSection(CurrentSectionIndex + 1);
         }
 
         private void ResolveRequired()
@@ -181,7 +185,7 @@ namespace EyesOnTheLight.Obstacles
         public void DebugCompleteWalk()
         {
             if (!(Debug.isDebugBuild || Application.isEditor) || !UsesWalkProgress || !IsPlaying) return;
-            foreach (ObstacleType type in Enum.GetValues(typeof(ObstacleType))) completedRequiredTypes.Add(type);
+            foreach (ObstacleType type in requiredTypes) completedRequiredTypes.Add(type);
             EnterSection(sections.Count - 1);
         }
 
@@ -190,16 +194,14 @@ namespace EyesOnTheLight.Obstacles
             ObstacleBase obstacle = ObstacleFactory.Create(entry.type, player, entry.side, entry.parameters);
             active.Add(obstacle);
             spawnGap = ObstacleJudge.MinimumGap;
-            if (entry.type != ObstacleType.FloatingDebris) actionObstacle = obstacle;
+            actionObstacle = obstacle;
             if (UsesWalkProgress && entry.required)
-                required.Add(new RequiredEncounter { entry = entry, obstacle = obstacle,
-                    stopDistance = Vector3.Dot(player.head.position - walkStart, walkForward) });
+                required.Add(new RequiredEncounter { entry = entry, obstacle = obstacle });
         }
 
-        // Timed patterns and distance-triggered lessons can become due in the same frame.
-        // Finish the current action window, then leave a recovery gap before another warning.
-        private bool CanSpawn(ObstacleEntry entry) => spawnGap <= 0f
-            && (entry.type == ObstacleType.FloatingDebris || (actionObstacle == null && actionGap <= 0f));
+        // Finish the entire live hazard, then leave a recovery gap before another warning.
+        private bool CanSpawn(ObstacleEntry entry) => spawnGap <= 0f && actionObstacle == null && actionGap <= 0f
+            && (player.sinkController == null || !player.sinkController.IsSinking);
 
         private static void Validate(StageSection section)
         {

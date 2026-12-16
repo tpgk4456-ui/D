@@ -115,6 +115,17 @@ namespace EyesOnTheLight.Tests
             Assert.That(Vector3.Distance(shore.bowLine.GetPosition(15), shore.bow.position), Is.LessThan(0.00001f));
         }
 
+        private void AssertGripFitted(CapsuleCollider grip)
+        {
+            Assert.That(Vector3.Distance(grip.transform.position, (shore.knot.AttachPoint + shore.bow.position) * 0.5f),
+                Is.LessThan(0.00001f));
+            Assert.That(Vector3.Angle(grip.transform.forward, shore.bow.position - shore.knot.AttachPoint), Is.LessThan(0.1f));
+            Vector3 scale = grip.transform.lossyScale;
+            Assert.That(grip.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y)), Is.EqualTo(0.07f).Within(0.001f));
+            Assert.That(grip.height * Mathf.Abs(scale.z),
+                Is.EqualTo(Vector3.Distance(shore.knot.AttachPoint, shore.bow.position)).Within(0.001f));
+        }
+
         [UnityTest, Timeout(30000)]
         public IEnumerator DesktopEGrabsSStretchesWRearmsAndThreePullsStillUntie()
         {
@@ -158,10 +169,8 @@ namespace EyesOnTheLight.Tests
             LogAssert.NoUnexpectedReceived();
         }
 
-        [UnityTest, Timeout(30000)]
-        public IEnumerator XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls()
+        private XRDirectInteractor CreateXrHand()
         {
-            yield return Prepare();
             hand = new GameObject("S0 rope test hand");
             hand.SetActive(false);
             hand.transform.position = shore.knot.AttachPoint;
@@ -173,6 +182,71 @@ namespace EyesOnTheLight.Tests
             interactor.interactionManager = Object.FindAnyObjectByType<XRInteractionManager>();
             interactor.attachTransform = hand.transform;
             hand.SetActive(true);
+            return interactor;
+        }
+
+        [UnityTest, Timeout(30000)]
+        public IEnumerator SidewaysXrPullsWithPartialBackOffUntieInOneGrip()
+        {
+            yield return Prepare();
+            var grip = shore.knot.transform.Find("Rope Grip").GetComponent<CapsuleCollider>();
+            Assert.That(grip.gameObject.layer, Is.Zero);
+            Assert.That(grip.isTrigger, Is.False, "The near caster ignores triggers");
+            Assert.That(grip.direction, Is.EqualTo(2));
+            Assert.That(shore.knot.colliders, Does.Contain(grip));
+            Assert.That(shore.knot.colliders, Does.Contain(shore.knot.GetComponent<SphereCollider>()));
+            Assert.That(grip.enabled, Is.False, "Desktop aiming must not hit the rope span");
+            AssertGripFitted(grip);
+            grip.transform.hasChanged = false;
+            shore.knot.FitRopeGrip(shore.knot.AttachPoint, shore.bow.position);
+            Assert.That(grip.transform.hasChanged, Is.False, "Unchanged endpoints need no refit");
+            Vector3 knotScale = shore.knot.transform.localScale;
+            Quaternion knotRotation = shore.knot.transform.rotation;
+            shore.knot.transform.localScale = Vector3.Scale(knotScale, new Vector3(0.7f, 1.4f, 0.8f));
+            shore.knot.transform.rotation *= Quaternion.Euler(15f, 30f, 20f);
+            shore.knot.FitRopeGrip(shore.knot.AttachPoint, shore.bow.position);
+            AssertGripFitted(grip);
+            shore.knot.transform.localScale = knotScale;
+            shore.knot.transform.rotation = knotRotation;
+            shore.knot.FitRopeGrip(shore.knot.AttachPoint, shore.bow.position);
+            var interactor = CreateXrHand();
+            yield return null;
+            Vector3 rest = shore.knot.AttachPoint;
+            interactor.StartManualInteraction((IXRSelectInteractable)shore.knot);
+            Assert.That(shore.knot.IsHeld, Is.True);
+            for (int pull = 1; pull <= 3; pull++)
+            {
+                hand.transform.position = rest + Vector3.right * 0.5f;
+                yield return null;
+                yield return null;
+                Assert.That(shore.State.KnotPulls, Is.EqualTo(pull));
+                if (pull == 3) break;
+                AssertAttached();
+                AssertGripFitted(grip);
+                Assert.That(interactor.hasSelection && shore.knot.IsHeld, Is.True);
+                Assert.That(Vector3.Distance(shore.knot.AttachPoint, hand.transform.position), Is.LessThan(0.01f));
+                yield return null;
+                Assert.That(shore.State.KnotPulls, Is.EqualTo(pull), "Holding cannot count twice");
+                hand.transform.position = rest + Vector3.right * 0.35f;
+                yield return null;
+                yield return null;
+                Assert.That(shore.State.KnotPulls, Is.EqualTo(pull), "Partial back-off only re-arms");
+                Assert.That(shore.knot.PullDistance, Is.GreaterThan(ShoreQuestState.ResetDistance));
+            }
+            Assert.That(shore.State.RopeDone && shore.State.DepartureEnabled, Is.True);
+            Assert.That(shore.bowLine.enabled, Is.False);
+            Assert.That(grip.enabled, Is.False);
+            if (interactor.hasSelection) interactor.EndManualInteraction();
+            yield return null;
+            Assert.That(shore.State.KnotPulls, Is.EqualTo(3));
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest, Timeout(30000)]
+        public IEnumerator XrGrabFollowsTheHandAndReleaseReturnsWithoutAwardingExtraPulls()
+        {
+            yield return Prepare();
+            var interactor = CreateXrHand();
             yield return null;
             var rest = shore.knot.AttachPoint;
             interactor.StartManualInteraction((IXRSelectInteractable)shore.knot);

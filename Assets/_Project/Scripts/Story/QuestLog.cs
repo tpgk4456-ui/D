@@ -16,6 +16,8 @@ namespace EyesOnTheLight.Story
         private readonly List<Text> wristRows = new List<Text>(), desktopRows = new List<Text>();
         private float updateVisibility;
         private bool dirty = true;
+        private EyesOnTheLight.Core.WristReadModel wristRead;
+        private DialogueBox dialogue;
 
         private void Awake() => Model.OnChanged += Changed;
         private void OnEnable() { Localization.Changed -= Refresh; Localization.Changed += Refresh; }
@@ -47,7 +49,10 @@ namespace EyesOnTheLight.Story
 
         private void LateUpdate()
         {
-            updateVisibility = Mathf.Max(0, updateVisibility - Time.unscaledDeltaTime);
+            bool headset = HeadsetUiMaterial.IsHeadset;
+            if (headset && dialogue == null) dialogue = FindAnyObjectByType<DialogueBox>();
+            bool dialogueOpen = headset && dialogue != null && dialogue.IsOpen;
+            if (!dialogueOpen) updateVisibility = Mathf.Max(0, updateVisibility - Time.unscaledDeltaTime);
             if (head == null && Camera.main != null) head = Camera.main.transform;
             if (leftWrist == null && head != null)
                 foreach (Transform child in head.root.GetComponentsInChildren<Transform>(true))
@@ -57,6 +62,19 @@ namespace EyesOnTheLight.Story
             bool desktop = DesktopMode.IsActive;
             bool wrist = !desktop && hasQuests && leftWrist != null && head != null &&
                 (updateVisibility > 0 || IsPalmFacingHead(leftWrist.TransformDirection(localPalmNormal), head.position - leftWrist.position));
+            if (headset)
+            {
+                bool readable = false;
+                if (leftWrist != null && head != null)
+                {
+                    Vector3 toWrist = leftWrist.position - head.position;
+                    readable = wristRead.Step(IsPalmFacingHead(leftWrist.TransformDirection(localPalmNormal), -toWrist),
+                        toWrist.magnitude, -toWrist.y, Vector3.Angle(head.forward, toWrist), dialogueOpen, Time.unscaledDeltaTime);
+                }
+                else wristRead = default;
+                wrist = hasQuests && head != null && leftWrist != null && !dialogueOpen && (readable || updateVisibility > 0f);
+                HeadsetUiMaterial.Apply(wristCanvas);
+            }
             if (desktopCanvas != null) desktopCanvas.gameObject.SetActive(desktop && hasQuests);
             if (wristCanvas != null)
             {

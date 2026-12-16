@@ -1,4 +1,5 @@
 using EyesOnTheLight.Flow;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,10 +16,14 @@ namespace EyesOnTheLight.Story
         public CanvasGroup Group { get; }
         private Transform head;
         private readonly float elevation;
+        internal float? HeadsetElevation;
+        private readonly HeadsetPanelAnchor headsetAnchor = new HeadsetPanelAnchor();
+        internal const float HeadsetFactor = 1.5f / 2.4f;
         private readonly float distance;
         private readonly RectTransform backdrop;
         private bool placed;
         private Quaternion yaw;
+        private readonly Vector3[] groundCorners = new Vector3[4];
 
         public StoryPanel(string name, Transform owner, Transform cameraHead, Vector2 size, float angle,
             float distance = 2f, float pivotY = 0.5f)
@@ -88,6 +93,7 @@ namespace EyesOnTheLight.Story
         {
             if (visible && !Canvas.gameObject.activeSelf) placed = false;
             Canvas.gameObject.SetActive(visible);
+            if (visible && !placed && HeadsetUiMaterial.IsHeadset) Follow(0f);
         }
         public void Follow(float dt)
         {
@@ -103,6 +109,24 @@ namespace EyesOnTheLight.Story
             // Keep the comfortable, horizon-relative follow used by tracked VR unchanged.
             Quaternion rotation = (DesktopMode.IsActive ? head.rotation : yaw) * Quaternion.Euler(-elevation, 0f, 0f);
             Canvas.transform.SetPositionAndRotation(head.position + rotation * Vector3.forward * distance, rotation);
+            if (HeadsetUiMaterial.IsHeadset)
+            {
+                Canvas.transform.localScale = Vector3.one * (0.0018f * HeadsetFactor);
+                headsetAnchor.Place(Canvas.transform, head, distance * HeadsetFactor, HeadsetElevation ?? elevation, dt, !placed);
+                HeadsetUiMaterial.Apply(Canvas);
+                var origin = head.GetComponentInParent<XROrigin>();
+                if (origin != null)
+                {
+                    float floor = (origin.Origin != null ? origin.Origin.transform : origin.transform).position.y + 0.1f;
+                    ((RectTransform)Canvas.transform).GetWorldCorners(groundCorners);
+                    float bottom = float.PositiveInfinity;
+                    for (int i = 0; i < groundCorners.Length; i++) bottom = Mathf.Min(bottom, groundCorners[i].y);
+                    // The backdrop is centred independently of the canvas pivot; include its real bounds too.
+                    backdrop.GetWorldCorners(groundCorners);
+                    for (int i = 0; i < groundCorners.Length; i++) bottom = Mathf.Min(bottom, groundCorners[i].y);
+                    if (bottom < floor) Canvas.transform.position += Vector3.up * (floor - bottom);
+                }
+            }
             Canvas.worldCamera = head.GetComponent<Camera>();
             placed = true;
         }

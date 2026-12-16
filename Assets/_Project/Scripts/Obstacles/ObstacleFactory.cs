@@ -38,9 +38,8 @@ namespace EyesOnTheLight.Obstacles
                         debris.pathForward = forward;
                         root.transform.position = centre + forward * distance;
                         debris.activeVisual = Primitive(debris, "Solid debris", PrimitiveType.Cube,
-                            new Vector3(0f, 0.8f, 0f), new Vector3(2f, 1.6f, 1f), new Color(0.25f, 0.15f, 0.08f), true);
-                        Dress(debris.activeVisual, Art?.mastFragment, new Vector3(0f, 0.15f, 0f), new Vector3(0f, 20f, 0f), Vector3.one * 1.1f);
-                        Dress(debris.activeVisual, Art?.barrel, new Vector3(0.7f, 0.25f, -0.2f), new Vector3(70f, 30f, 0f), Vector3.one, false);
+                            new Vector3(0f, 0.65f, 0f), new Vector3(1.5f, 1.3f, 1.5f), new Color(0.25f, 0.15f, 0.08f), true);
+                        Dress(debris.activeVisual, Art?.barrel, new Vector3(0f, 0.35f, 0f), new Vector3(0f, 30f, 0f), Vector3.one * 1.3f);
                         break;
                     }
                     case ObstacleType.FlyingDebris:
@@ -64,16 +63,14 @@ namespace EyesOnTheLight.Obstacles
                     {
                         var wave = root.AddComponent<SideWave>();
                         obstacle = wave;
-                        wave.telegraphDuration = 1.2f;
+                        wave.telegraphDuration = 2.5f;
                         wave.side = side;
-                        Vector3 right = ctx.TrackingSpace != null ? ctx.TrackingSpace.right : Vector3.right;
-                        right = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
-                        Vector3 offset = right * distance * (side == ObstacleSide.Left ? -1f : 1f);
+                        centre = ctx.PredictHazard(1.3f, 3.2f);
+                        Vector3 right = Vector3.Cross(Vector3.up, forward).normalized;
+                        Vector3 offset = right * (SideWave.LaneLength * 0.5f) * (side == ObstacleSide.Left ? -1f : 1f);
                         root.transform.position = centre + offset;
                         wave.sweepEnd = centre - offset;
-                        wave.visualCue = Primitive(wave, "Spray cue", PrimitiveType.Cylinder,
-                            Vector3.up, new Vector3(0.3f, 1f, 0.3f), new Color(0.7f, 0.9f, 1f));
-                        wave.activeVisual = Primitive(wave, "Sweeping wave", PrimitiveType.Cube,
+                        wave.visualCue = wave.activeVisual = Primitive(wave, "Sweeping wave", PrimitiveType.Cube,
                             Vector3.up, new Vector3(1f, 2f, 4f), new Color(0.05f, 0.3f, 0.5f));
                         // The wave model curls toward its local -Z; turn it to curl along the sweep direction.
                         DressWave(wave.activeVisual, Art?.sideWaveMesh, 4f,
@@ -84,10 +81,10 @@ namespace EyesOnTheLight.Obstacles
                     {
                         var lightning = root.AddComponent<Lightning>();
                         obstacle = lightning;
-                        lightning.telegraphDuration = 1.5f;
+                        lightning.telegraphDuration = 2.5f;
                         lightning.radius = Mathf.Max(0.01f, parameters.radius);
-                        root.transform.position = centre + Vector3.up * 0.03f;
-                        lightning.visualCue = Ring(lightning, lightning.radius);
+                        centre = ctx.PredictHazard(1.3f);
+                        root.transform.position = centre;
                         lightning.activeVisual = Primitive(lightning, "Strike", PrimitiveType.Cylinder,
                             Vector3.up * 3f, new Vector3(0.15f, 3f, 0.15f), new Color(1f, 0.95f, 0.5f));
                         Dress(lightning.activeVisual, Art?.lightning, Vector3.zero, Vector3.zero, Vector3.one * 0.25f);
@@ -97,10 +94,12 @@ namespace EyesOnTheLight.Obstacles
                     {
                         var wall = root.AddComponent<WaveWall>();
                         obstacle = wall;
-                        wall.telegraphDuration = 1.5f;
-                        root.transform.position = centre + forward * distance;
-                        wall.approachEnd = centre + forward * 1.5f;
-                        wall.passEnd = centre - forward * 1.5f;
+                        wall.telegraphDuration = 2.5f;
+                        centre = ctx.PredictHazard(3f, 4f);
+                        wall.crossingCentre = centre;
+                        root.transform.position = centre + forward * 6f;
+                        wall.approachEnd = centre + forward * 0.8f;
+                        wall.passEnd = centre - forward * 5.2f;
                         // The same opaque wall is visible during both approach and passage, hiding the light.
                         wall.visualCue = wall.activeVisual = Primitive(wall, "Opaque wave wall", PrimitiveType.Cube,
                             Vector3.up * (wall.bottomEdge + 1.3f), new Vector3(12f, 2.6f, wall.thickness), new Color(0.02f, 0.15f, 0.25f));
@@ -123,6 +122,11 @@ namespace EyesOnTheLight.Obstacles
                 indicator.obstacle = obstacle;
                 indicator.tint = ThreatIndicator.ColorFor(type);
                 obstacle.Init(ctx);
+                // A single sea-conforming mesh remains visible through the warning and passage.
+                if (type == ObstacleType.SideWave || type == ObstacleType.Lightning || type == ObstacleType.WaveWall)
+                    GroundHazardMarker.Create(obstacle, centre, forward, side);
+                var warning = root.AddComponent<HazardWarning>();
+                warning.Configure(obstacle, ctx.head, side);
                 ObstacleEvents.Warning(obstacle, side);
                 return obstacle;
             }
@@ -231,23 +235,5 @@ namespace EyesOnTheLight.Obstacles
             return material;
         }
 
-        private static GameObject Ring(ObstacleBase owner, float radius)
-        {
-            var ring = new GameObject("Glowing strike ring");
-            ring.transform.SetParent(owner.transform, false);
-            var line = ring.AddComponent<LineRenderer>();
-            line.useWorldSpace = false;
-            line.loop = true;
-            line.widthMultiplier = 0.08f;
-            line.positionCount = 64;
-            line.sharedMaterial = Material(owner, new Color(1f, 0.85f, 0.15f), true);
-            line.enabled = line.sharedMaterial != null;
-            for (int i = 0; i < line.positionCount; i++)
-            {
-                float angle = i * Mathf.PI * 2f / line.positionCount;
-                line.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
-            }
-            return ring;
-        }
     }
 }

@@ -49,9 +49,17 @@ namespace EyesOnTheLight.Tests
 
                 rowing.Rhythm.Tick(RhythmRowingModel.LeadSeconds);
                 Assert.That(rowing.Rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Perfect));
+                hud.Refresh(0f);
+                Assert.That(hud.JudgmentText.color, Is.EqualTo(new Color(0.15f, 0.7f, 1f, 1f)));
+                var outline = hud.JudgmentText.GetComponent<Outline>();
+                Assert.That(outline, Is.Not.Null);
+                Assert.That(outline.effectColor.maxColorComponent, Is.LessThan(0.1f));
+                Assert.That(outline.effectColor.a, Is.EqualTo(1f));
                 CheckFeedback();
                 rowing.Rhythm.Tick(1.15d);
                 Assert.That(rowing.Rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.Good));
+                hud.Refresh(0f);
+                Assert.That(hud.JudgmentText.color, Is.EqualTo(new Color(1f, 0.9f, 0.05f, 1f)));
                 CheckFeedback();
                 Assert.That(rowing.Rhythm.Stroke().Grade, Is.EqualTo(RowingGrade.OffBeat));
                 hud.Refresh(0f);

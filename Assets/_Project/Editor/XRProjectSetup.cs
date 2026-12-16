@@ -7,6 +7,7 @@ using UnityEditor.XR.Management.Metadata;
 using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features;
@@ -27,12 +28,35 @@ namespace EyesOnTheLight.EditorTools
             bool androidInstalled = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android);
             if (!androidInstalled)
                 Debug.LogWarning("Android build support is not installed. Saving XR Management and supported Player settings; OpenXR Android features may require installing the module and rerunning Configure XR.");
-            ConfigureTarget(BuildTargetGroup.Android);
-            AndroidSetting("minimum API 32", () => PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32);
-            AndroidSetting("IL2CPP", () => PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP));
-            AndroidSetting("ARM64", () => PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64);
+            AndroidSetting("OpenXR", () => ConfigureTarget(BuildTargetGroup.Android, androidInstalled), androidInstalled);
+            AndroidSetting("minimum API 32", () => PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32, androidInstalled);
+            AndroidSetting("IL2CPP", () => PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP), androidInstalled);
+            AndroidSetting("ARM64", () => PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64, androidInstalled);
+            AndroidSetting("Vulkan only", () =>
+            {
+                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan });
+            }, androidInstalled);
+            AndroidSetting("ASTC", () => EditorUserBuildSettings.androidBuildSubtarget = MobileTextureSubtarget.ASTC, androidInstalled);
+            // The line above is a per-machine editor choice that a player build resets; this one is saved in the project.
+            AndroidSetting("ASTC project default", () => PlayerSettings.Android.textureCompressionFormats =
+                new[] { TextureCompressionFormat.ASTC }, androidInstalled);
+            AndroidSetting("application identifier", () => PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.eyesonthelight.vr"), androidInstalled);
+            ConfigureMobileRendering();
             AssetDatabase.SaveAssets();
             Debug.Log("XR_PROJECT_SETUP_COMPLETE: Linear color, OpenXR Standalone/Android configuration saved where supported.");
+        }
+
+        private static void ConfigureMobileRendering()
+        {
+            const string path = "Assets/Settings/Mobile_RPAsset.asset";
+            var mobile = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+            if (mobile == null) throw new InvalidOperationException("Required mobile render pipeline asset is missing: " + path);
+            mobile.supportsCameraDepthTexture = true;
+            mobile.supportsCameraOpaqueTexture = true;
+            mobile.msaaSampleCount = 4;
+            mobile.renderScale = 1f;
+            EditorUtility.SetDirty(mobile);
         }
 
         // Called by scene generation AND direct player builds; never depend on editor Shader.Find
@@ -97,7 +121,7 @@ namespace EyesOnTheLight.EditorTools
             return settings;
         }
 
-        private static void ConfigureTarget(BuildTargetGroup group)
+        private static void ConfigureTarget(BuildTargetGroup group, bool required = true)
         {
             // These settings assets can be created without switching the active build target.
             var perTarget = GeneralSettings();
@@ -112,13 +136,13 @@ namespace EyesOnTheLight.EditorTools
             if (!assigned)
             {
                 try { assigned = XRPackageMetadataStore.AssignLoader(manager, LoaderName, group); }
-                catch (Exception e) when (group == BuildTargetGroup.Android)
+                catch (Exception e) when (group == BuildTargetGroup.Android && !required)
                 { Debug.LogWarning("Android OpenXR loader assignment unavailable: " + e.Message); }
             }
             // Verify AssignLoader: its metadata ordering can omit unavailable build targets.
             assigned &= manager.activeLoaders.Any(l => l != null && l.GetType().FullName == LoaderName);
-            if (!assigned && group == BuildTargetGroup.Standalone)
-                throw new InvalidOperationException("Could not assign the Standalone OpenXR loader.");
+            if (!assigned && required)
+                throw new InvalidOperationException("Could not assign the " + group + " OpenXR loader. Rerun Configure XR and check XR Plug-in Management.");
             if (!assigned) Debug.LogWarning("Android OpenXR loader could not be assigned. Install Android build support and rerun Configure XR.");
             EditorUtility.SetDirty(general);
             EditorUtility.SetDirty(manager);
@@ -130,21 +154,28 @@ namespace EyesOnTheLight.EditorTools
                 var openXR = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
                 if (openXR == null)
                 {
-                    if (group == BuildTargetGroup.Standalone) throw new InvalidOperationException("Standalone OpenXR settings are missing.");
-                    Debug.LogWarning("Android OpenXR settings are unavailable without Android build support. Oculus Touch and Meta Quest Support must be enabled by rerunning Configure XR after module installation.");
+                    if (required) throw new InvalidOperationException(group + " OpenXR settings are missing.");
+                    Debug.LogWarning("Android OpenXR settings are unavailable without Android build support. Oculus Touch, Meta Quest Touch Plus and Meta Quest Support must be enabled by rerunning Configure XR after module installation.");
                     return;
                 }
-                Enable(openXR.GetFeature<OculusTouchControllerProfile>(), "Oculus Touch Controller Profile", group, true);
+                Enable(openXR.GetFeature<OculusTouchControllerProfile>(), "Oculus Touch Controller Profile", group, required);
+                Enable(openXR.GetFeature<MetaQuestTouchPlusControllerProfile>(), "Meta Quest Touch Plus Controller Profile", group, required);
                 if (group == BuildTargetGroup.Android)
                 {
                     // meta-openxr 2.6.1's Meta Quest feature set requires this OpenXR feature.
                     // Do not enable its AR/passthrough features for this fully virtual game.
                     Enable(FeatureHelpers.GetFeatureWithIdForBuildTarget(group, "com.unity.openxr.feature.metaquest"),
-                        "Meta Quest Support", group, false);
+                        "Meta Quest Support", group, required);
+                    openXR.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+                }
+                if (group == BuildTargetGroup.Standalone)
+                {
+                    // PC single-pass instancing renders uGUI in only the left eye.
+                    openXR.renderMode = OpenXRSettings.RenderMode.MultiPass;
                 }
                 EditorUtility.SetDirty(openXR);
             }
-            catch (Exception e) when (group == BuildTargetGroup.Android)
+            catch (Exception e) when (group == BuildTargetGroup.Android && !required)
             { Debug.LogWarning("Android OpenXR features could not be configured on this installation: " + e.Message + ". Install Android build support and rerun Configure XR."); }
         }
 
@@ -157,13 +188,19 @@ namespace EyesOnTheLight.EditorTools
                 return;
             }
             feature.enabled = true;
+            if (!feature.enabled) throw new InvalidOperationException(name + " could not be enabled for " + group);
             EditorUtility.SetDirty(feature);
         }
 
-        private static void AndroidSetting(string name, Action apply)
+        private static void AndroidSetting(string name, Action apply, bool required)
         {
             try { apply(); }
-            catch (Exception e) { Debug.LogWarning("Android " + name + " could not be saved: " + e.Message); }
+            catch (Exception e)
+            {
+                string message = "Android " + name + " could not be saved: " + e.Message;
+                if (required) throw new InvalidOperationException(message, e);
+                Debug.LogWarning(message);
+            }
         }
     }
 }

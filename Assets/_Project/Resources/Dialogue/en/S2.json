@@ -136,14 +136,14 @@
   "hints": [
     {
       "id": "T4",
-      "text": "Look at the light to wind up your spring. While you look, you stay in place.",
+      "text": "Look at the light to wind up your spring. You can walk on the water while it is wound.",
       "desktop": "",
       "icon": "button"
     },
     {
       "id": "T5",
-      "text": "Now glance away from the light and swing both arms to walk. You walk where your head faces.",
-      "desktop": "R while looking away",
+      "text": "Now swing both arms up and down to walk. You can keep looking at the light. You walk where your head faces.",
+      "desktop": "R",
       "icon": "button"
     },
     {
@@ -154,25 +154,25 @@
     },
     {
       "id": "T7",
-      "text": "The way is blocked. Turn your head and go around.",
+      "text": "A barrel blocks the way. Turn your head and run around it.",
       "desktop": "",
       "icon": "button"
     },
     {
       "id": "T8",
-      "text": "Debris flies in with a gust of wind. Swing your hand to knock it away.",
-      "desktop": "click",
+      "text": "Barrels stay in place. Keep clear as you pass them.",
+      "desktop": "",
       "icon": "button"
     },
     {
       "id": "T9",
-      "text": "Lean away from the side where the spray rises.",
+      "text": "Leave the white lane: stop before it or run past it. You can also lean away from the wave.",
       "desktop": "Q / E",
       "icon": "button"
     },
     {
       "id": "T10",
-      "text": "When a glowing circle appears on the water, walk out of it.",
+      "text": "Lightning strikes inside the white circle. Run outside before the fill reaches the edge.",
       "desktop": "",
       "icon": "button"
     },
@@ -184,7 +184,7 @@
     },
     {
       "id": "T12",
-      "text": "Wind your spring fully before the wave hides the light — then duck and hold as it hits.",
+      "text": "Wind your spring before the wave hides the light. Duck and hold until it passes.",
       "desktop": "",
       "icon": "button"
     },

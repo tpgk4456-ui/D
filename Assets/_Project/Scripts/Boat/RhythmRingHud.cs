@@ -22,12 +22,24 @@ namespace EyesOnTheLight.Boat
         public RectTransform OuterRing => outerRing.rectTransform;
         public Text JudgmentText => judgment;
         public bool IsVisible => canvas != null && canvas.gameObject.activeInHierarchy;
+        public static readonly Color PerfectColor = new Color(0.15f, 0.7f, 1f, 1f);
+        public static readonly Color GoodColor = new Color(1f, 0.9f, 0.05f, 1f);
+
+        public void EnsureJudgmentOutline()
+        {
+            if (judgment == null) return;
+            var outline = judgment.GetComponent<Outline>();
+            if (outline == null) outline = judgment.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.015f, 0.025f, 0.045f, 1f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+        }
 
         public void Configure(SwingRowing source, Transform eye, Sprite sprite = null)
         {
             Unsubscribe();
             rowing = source; head = eye;
             if (canvas == null) Build();
+            EnsureJudgmentOutline();
             targetRing.sprite = outerRing.sprite = sprite != null ? sprite : ProceduralRing();
             Place(); Subscribe(); Refresh(0f);
         }
@@ -67,6 +79,7 @@ namespace EyesOnTheLight.Boat
         private void Start()
         {
             if (canvas == null && rowing != null) Build();
+            EnsureJudgmentOutline();
             Place(); Subscribe(); Refresh(0f);
         }
         private void OnEnable() { Subscribe(); Localization.Changed += Localize; }
@@ -111,7 +124,7 @@ namespace EyesOnTheLight.Boat
             popupAge = Mathf.Min(1f, popupAge + Mathf.Max(0f, dt) / 0.7f);
             judgment.rectTransform.localScale = Vector3.one * (1f + 0.18f * (1f - popupAge) * (1f - popupAge));
             judgment.rectTransform.anchoredPosition = new Vector2(0f, 146f + 7f * popupAge);
-            Color tint = popupGrade == RowingGrade.Perfect ? IdyllicTitleStyle.SunGold : Color.white;
+            Color tint = popupGrade == RowingGrade.Perfect ? PerfectColor : GoodColor;
             tint.a = 1f - popupAge; judgment.color = tint;
             Localize();
         }

@@ -34,16 +34,16 @@ Material:
     m_Ints: []
     m_Floats:
     - _DetailScale: 0.17
-    - _DetailStrength: 0.24
+    - _DetailStrength: 0
     - _FoamAmount: 1
     - _RollAmplitude: 0.009
     - _Smoothness: 0.85
     - _StormSeaIntensity: 0.8
     - _WobbleAmplitude: 0.012
     m_Colors:
-    - _CrestColor: {r: 0.06499995, g: 0.27999994, b: 0.29999995, a: 1}
-    - _DeepColor: {r: 0.012, g: 0.06499995, b: 0.084999956, a: 1}
-    - _FoamColor: {r: 0.68, g: 0.82, b: 0.8399999, a: 1}
+    - _CrestColor: {r: 0.025, g: 0.082, b: 0.095, a: 1}
+    - _DeepColor: {r: 0.008, g: 0.023, b: 0.035, a: 1}
+    - _FoamColor: {r: 0.65, g: 0.73, b: 0.74, a: 1}
     - _StormSeaWave0: {r: 0.97014254, g: 0.24253564, b: 0.14, a: 52}
     - _StormSeaWave1: {r: 0.54498833, g: 0.8384436, b: 0.12, a: 31}
     - _StormSeaWave2: {r: -0.8, g: 0.6, b: 0.1, a: 18}

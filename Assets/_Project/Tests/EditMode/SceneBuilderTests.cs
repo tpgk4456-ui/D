@@ -73,18 +73,24 @@ namespace EyesOnTheLight.Tests
             Assert.That(weather.stormOnStart, Is.EqualTo(index == 1 || index == 2));
             if (weather.stormOnStart) Assert.That(weather.rain, Is.Not.Null);
             Assert.That(All<Volume>().Any(v => v.isGlobal && v.weight == 1f && v.sharedProfile != null), Is.True);
-            // S0 uses the package sky, S1/S2 share one storm asset, S3 uses its dawn copy.
+            // S0 uses the package sky, S1/S2 use private procedural typhoon skies, S3 keeps its dawn copy.
             var skybox = RenderSettings.skybox;
             var packageSky = AssetDatabase.LoadAssetAtPath<Material>(
                 "Assets/Idyllic Fantasy Nature/Materials/Skybox/Skybox.mat");
             Assert.That(packageSky, Is.Not.Null);
             Assert.That(skybox, Is.Not.Null);
-            Assert.That(skybox, Is.SameAs(index == 0 ? packageSky : AssetDatabase.LoadAssetAtPath<Material>(
-                SceneBuilder.GeneratedFolder + "/Idyllic/" + (index == 3 ? "S3 Idyllic Dawn Skybox.mat" : "S1 Idyllic Storm Skybox.mat"))));
+            string skyPath = index == 1 || index == 2
+                ? "/Storm08c/" + (index == 1 ? "S1_Boat" : "S2_WalkOnWater") + " Typhoon Sky.mat"
+                : "/Idyllic/S3 Idyllic Dawn Skybox.mat";
+            Assert.That(skybox, Is.SameAs(index == 0 ? packageSky : AssetDatabase.LoadAssetAtPath<Material>(SceneBuilder.GeneratedFolder + skyPath)));
             Assert.That(AssetDatabase.Contains(skybox), Is.True);
-            Assert.That(skybox.shader, Is.SameAs(packageSky.shader));
-            Assert.That(skybox.GetTexture("_Tex"), Is.Not.Null);
-            Assert.That(skybox.GetTexture("_Tex"), Is.SameAs(packageSky.GetTexture("_Tex")));
+            if (index == 1 || index == 2) Assert.That(skybox.shader.name, Is.EqualTo("EyesOnTheLight/TyphoonSky"));
+            else
+            {
+                Assert.That(skybox.shader, Is.SameAs(packageSky.shader));
+                Assert.That(skybox.GetTexture("_Tex"), Is.Not.Null);
+                Assert.That(skybox.GetTexture("_Tex"), Is.SameAs(packageSky.GetTexture("_Tex")));
+            }
             // S0 uses the smooth Idyllic lake; the other scenes retain their imported sampling surfaces.
             var water = All<MeshRenderer>().Where(r => r.GetComponentsInParent<Transform>(true).Any(t => t.name.StartsWith("Water ("))).ToArray();
             Assert.That(water, Is.Not.Empty);
@@ -137,8 +143,9 @@ namespace EyesOnTheLight.Tests
             Assert.That(director.lightDistance, Is.InRange(100f, 120f));
             Assert.That(director.nearLightDistance, Is.EqualTo(12f));
             Assert.That(origin.Camera.farClipPlane, Is.GreaterThanOrEqualTo(1400f));
-            Assert.That(RenderSettings.fogDensity, Is.LessThanOrEqualTo(0.0045f));
-            Assert.That(arm.walkScale, Is.EqualTo(0.8f));
+            Assert.That(RenderSettings.fog, Is.True);
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.ExponentialSquared));
+            Assert.That(arm.walkScale, Is.EqualTo(ArmSwingModel.DefaultWalkScale));
             foreach (var context in new[] { director.player, spawner.player })
             {
                 Assert.That(context.head, Is.SameAs(gauge.head));
@@ -153,12 +160,14 @@ namespace EyesOnTheLight.Tests
             Assert.That(spawner.playOnStart, Is.False);
             Assert.That(spawner.sections, Has.Count.EqualTo(5));
             Assert.That(spawner.sections.Select(section => section.startProgress),
-                Is.EqualTo(new[] { 0f, 0.12f, 0.35f, 0.60f, 0.85f }));
+                Is.EqualTo(new[] { 0f, 0.08f, 0.20f, 0.75f, 0.92f }));
             Assert.That(spawner.sections.Select(section => section.endProgress),
-                Is.EqualTo(new[] { 0.12f, 0.35f, 0.60f, 0.85f, 1f }));
+                Is.EqualTo(new[] { 0.08f, 0.20f, 0.75f, 0.92f, 1f }));
             Assert.That(spawner.sections.SelectMany(section => section.pattern.entries)
                 .Where(entry => entry.required).Select(entry => entry.type),
-                Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+                Is.EqualTo(new[] { ObstacleType.FloatingDebris, ObstacleType.FloatingDebris,
+                    ObstacleType.FloatingDebris, ObstacleType.SideWave, ObstacleType.Lightning,
+                    ObstacleType.SideWave, ObstacleType.Lightning, ObstacleType.WaveWall }));
             foreach (var section in spawner.sections)
             {
                 Assert.That(AssetDatabase.Contains(section), Is.True);
@@ -176,6 +185,47 @@ namespace EyesOnTheLight.Tests
             Assert.That(sink.OnRescued.GetPersistentEventCount(), Is.EqualTo(1));
             Assert.That(sink.OnRescued.GetPersistentTarget(0), Is.SameAs(effect));
             Assert.That(sink.OnRescued.GetPersistentMethodName(0), Is.EqualTo(nameof(RescueHandEffect.Show)));
+        }
+
+        [Test]
+        public void WalkingHazardsKeepSixtyPercentContrastAtTheirFarthestWarningDistance()
+        {
+            Open(2);
+            var spawner = One<ObstacleSpawner>();
+            var arm = One<ArmSwingLocomotion>();
+            var speed = typeof(ArmSwingLocomotion).GetProperty(nameof(ArmSwingLocomotion.CurrentSpeed));
+            float previous = arm.CurrentSpeed;
+            Assert.That(RenderSettings.fogMode, Is.EqualTo(FogMode.ExponentialSquared));
+            try
+            {
+                foreach (float metresPerSecond in new[] { 0f, ArmSwingModel.DesktopSpeed })
+                {
+                    speed.SetValue(arm, metresPerSecond);
+                    foreach (var entry in spawner.sections.SelectMany(s => s.pattern.entries))
+                    {
+                        var obstacle = ObstacleFactory.Create(entry.type, spawner.player, entry.side, entry.parameters);
+                        try
+                        {
+                            Vector3 eye = spawner.player.head.position;
+                            float farthest = Vector3.Distance(eye, obstacle.transform.position);
+                            foreach (var renderer in obstacle.GetComponentsInChildren<Renderer>(true))
+                            {
+                                // Bound the entire warning mesh, including its far edge, conservatively.
+                                Bounds bounds = renderer.bounds;
+                                farthest = Mathf.Max(farthest, Vector3.Distance(eye, bounds.center) + bounds.extents.magnitude);
+                            }
+                            // URP EXP2 transmittance is exp(-(density * distance)^2).
+                            // Radial distance is conservative relative to the shader's view depth.
+                            float opticalDepth = RenderSettings.fogDensity * farthest;
+                            float contrast = Mathf.Exp(-opticalDepth * opticalDepth);
+                            TestContext.WriteLine(entry.type + " at " + farthest + " m keeps " + contrast + " contrast");
+                            Assert.That(contrast, Is.GreaterThanOrEqualTo(0.6f), entry.type + " warning visibility");
+                        }
+                        finally { Object.DestroyImmediate(obstacle.gameObject); }
+                    }
+                }
+            }
+            finally { speed.SetValue(arm, previous); }
         }
 
         [TestCase(1)]
@@ -565,10 +615,11 @@ namespace EyesOnTheLight.Tests
         [Test]
         public void WalkingDecorationStaysOutsideLaneWithoutCollidersOrObstacles()
         {
-            RequireModels("WaveWall", "Barrel", "Plank");
+            RequireModels("WaveWall", "Barrel");
             Open(2);
             var decor = All<Transform>().Single(t => t.name == "Walking Scene Decoration");
-            Assert.That(decor.childCount, Is.EqualTo(3));
+            Assert.That(decor.childCount, Is.EqualTo(2));
+            Assert.That(decor.Find("Decor Plank"), Is.Null);
             Assert.That(decor.GetComponentsInChildren<Collider>(true), Is.Empty);
             Assert.That(decor.GetComponentsInChildren<MonoBehaviour>(true).Any(b => b is IObstacle || b is ObstacleBase), Is.False);
             foreach (Transform item in decor)
@@ -577,7 +628,8 @@ namespace EyesOnTheLight.Tests
                 foreach (var renderer in item.GetComponentsInChildren<Renderer>())
                     Assert.That(renderer.bounds.max.x <= -2.5f || renderer.bounds.min.x >= 2.5f, Is.True, item.name);
             }
-            Assert.That(All<DecorativeMotion>().Length, Is.EqualTo(2));
+            Assert.That(All<DecorativeMotion>().Length, Is.EqualTo(1), "Only Decor Barrel bobs after removing Decor Plank");
+            Assert.That(decor.Find("Decor Barrel").GetComponent<DecorativeMotion>(), Is.Not.Null);
             Assert.That(One<ObstacleSpawner>().ActiveObstacles, Is.Empty);
         }
 
@@ -713,7 +765,8 @@ namespace EyesOnTheLight.Tests
                 if (scene == 1)
                 {
                     target.position = camera.transform.position
-                        + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * LightRevealModel.StopDistance;
+                        + Quaternion.AngleAxis(LightRevealModel.BearingDegrees, Vector3.up)
+                        * Vector3.ProjectOnPlane(One<StormEvents>().boat.forward, Vector3.up).normalized * LightRevealModel.StopDistance;
                     Assert.DoesNotThrow(() => SceneSnapshot.VerifyStoryText(camera, "approached light dialogue"));
                 }
                 story.Dialogue.Cancel();
@@ -814,7 +867,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void BuiltScenesHaveAmbienceListenersAndAllFiveWarningAssignments()
+        public void BuiltScenesHaveAmbienceListenersAndAllFourScheduledWarningAssignments()
         {
             for (int i = 0; i < 4; i++)
             {
@@ -829,9 +882,14 @@ namespace EyesOnTheLight.Tests
             }
             Open(2);
             var entries = One<ObstacleSpawner>().sections.SelectMany(s => s.pattern.entries).ToArray();
-            foreach (ObstacleType type in System.Enum.GetValues(typeof(ObstacleType)))
-                Assert.That(entries.Where(e => e.type == type).All(e => e.parameters.telegraphSound != null), Is.True, type.ToString());
-            Assert.That(entries.Select(e => e.type).Distinct().Count(), Is.EqualTo(5));
+            foreach (var entry in entries)
+            {
+                var expected = GameAudio.Clip(GameAudio.WarningId(entry.type));
+                Assert.That(expected, Is.Not.Null, entry.type + " catalog warning");
+                Assert.That(entry.parameters.telegraphSound, Is.SameAs(expected), entry.type.ToString());
+            }
+            Assert.That(entries.Select(e => e.type).Distinct(), Is.EquivalentTo(new[] {
+                ObstacleType.FloatingDebris, ObstacleType.SideWave, ObstacleType.Lightning, ObstacleType.WaveWall }));
         }
 
         [Test]
@@ -909,7 +967,21 @@ namespace EyesOnTheLight.Tests
             }
             var weather = One<WeatherController>();
             Assert.That(weather.rain.transform.parent, Is.SameAs(boat));
-            Assert.That(weather.rain.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.World));
+            Assert.That(weather.rain.main.simulationSpace, Is.EqualTo(ParticleSystemSimulationSpace.Local));
+            Assert.That(weather.rain.velocityOverLifetime.enabled, Is.True);
+            Assert.That(weather.rain.velocityOverLifetime.space, Is.EqualTo(ParticleSystemSimulationSpace.World));
+            var rainRig = weather.stormRain;
+            Assert.That(rainRig.drops, Is.SameAs(weather.rain));
+            Vector3 rainObserverPosition = rainRig.observer.position;
+            rainRig.Follow();
+            Vector3 rainPosition = rainRig.transform.position;
+            boat.position += new Vector3(17f, 0f, 29f);
+            boat.rotation = Quaternion.AngleAxis(35f, Vector3.up) * boat.rotation;
+            rainRig.Follow();
+            Vector3 observerDelta = rainRig.observer.position - rainObserverPosition;
+            Assert.That(Vector3.Distance(rainRig.transform.position, rainPosition + observerDelta), Is.LessThan(0.001f));
+            Assert.That(Quaternion.Angle(rainRig.transform.rotation, Quaternion.identity), Is.LessThan(0.001f),
+                "Boat yaw must not rotate the world-directed rain");
             Assert.That(weather.wind.transform.IsChildOf(boat), Is.True);
             var lightning = One<StormLightning>();
             Assert.That(lightning.transform.parent, Is.SameAs(boat));
@@ -1021,7 +1093,7 @@ namespace EyesOnTheLight.Tests
             var visual = target.GetComponent<BoatLightReveal>();
             Assert.That(visual, Is.Not.Null);
             Assert.That(target.GetComponent<BeaconFade>(), Is.Null);
-            Assert.That(target.GetComponent<SphereCollider>().radius, Is.GreaterThanOrEqualTo(3f));
+            Assert.That(target.GetComponent<SphereCollider>().radius, Is.GreaterThanOrEqualTo(7.5f));
             Assert.That(One<XROrigin>().Camera.farClipPlane, Is.GreaterThan(150f));
             storm.Init(One<BoatProgress>(), One<BoatProgress>().transform,
                 light: target.GetComponent<XRSimpleInteractable>());
@@ -1038,7 +1110,7 @@ namespace EyesOnTheLight.Tests
             for (int i = 0; i < 210; i++)
             {
                 storm.Step(0.1f);
-                Assert.That(Vector3.Distance(storm.boat.position, target.position), Is.GreaterThan(27.9f));
+                Assert.That(Vector3.Distance(storm.boat.position, target.position), Is.GreaterThan(59.9f));
                 if (i < 65) Assert.That(visual.Brightness, Is.LessThan(1f));
             }
             storm.Step(0.01f);
@@ -1046,7 +1118,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(visual.Brightness, Is.EqualTo(1f));
             Assert.That(visual.FigureOpacity, Is.EqualTo(1f));
             Assert.That(storm.CanChooseLight, Is.True);
-            Assert.That(Vector3.ProjectOnPlane(target.position - storm.boat.position, Vector3.up).magnitude, Is.EqualTo(28f).Within(0.01f));
+            Assert.That(Vector3.ProjectOnPlane(target.position - storm.boat.position, Vector3.up).magnitude, Is.EqualTo(60f).Within(0.01f));
         }
 
         [Test]

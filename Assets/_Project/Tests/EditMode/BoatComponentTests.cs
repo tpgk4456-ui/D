@@ -63,7 +63,7 @@ namespace EyesOnTheLight.Tests
 
 
         [Test]
-        public void RowerUsesBeatAtFullAmplitudeWithoutInputAndFreezesWithTheMission()
+        public void RowerRespondsToJudgmentInsteadOfFreeRunningAndFreezesWithTheMission()
         {
             Transform left = Create("Left arm").transform, right = Create("Right arm").transform;
             left.localRotation = Quaternion.Euler(0f, 0f, 15f);
@@ -77,12 +77,16 @@ namespace EyesOnTheLight.Tests
             var rower = Create("Disciple").AddComponent<DiscipleRower>();
             rower.Configure(left, right, rowing, 30f);
             rower.ApplyStroke();
-            Assert.That(Quaternion.Angle(left.localRotation, leftRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
-            Assert.That(Quaternion.Angle(right.localRotation, rightRest * Quaternion.Euler(30f, 0f, 0f)), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(left.localRotation, leftRest), Is.LessThan(0.51f), "Idle is tiny without a judged stroke");
+            rowing.Rhythm.Stroke();
+            rowing.Rhythm.Tick(0.5d); rower.ApplyStroke();
+            Assert.That(rower.ArmPullDegrees, Is.EqualTo(24f).Within(0.01f));
+            Assert.That(Quaternion.Angle(left.localRotation, leftRest), Is.GreaterThan(10f));
+            Assert.That(Quaternion.Angle(right.localRotation, rightRest), Is.GreaterThan(10f));
             Quaternion pose = left.localRotation;
             progress.Model.Paused = true;
             rowing.Step(10f);
-            Assert.That(rowing.Rhythm.Elapsed, Is.EqualTo(RhythmRowingModel.LeadSeconds));
+            Assert.That(rowing.Rhythm.Elapsed, Is.EqualTo(RhythmRowingModel.LeadSeconds + 0.5d));
             rower.ApplyStroke();
             Assert.That(left.localRotation, Is.EqualTo(pose));
         }
@@ -130,16 +134,31 @@ namespace EyesOnTheLight.Tests
             Assert.That(storm.LightRevealed, Is.True);
             Assert.That(storm.Elapsed, Is.LessThan(120f));
             Assert.That(Vector3.Distance(storm.LightTarget.position,
-                expectedOrigin + Vector3.up * 1.7f + travel.StartForward * 120f), Is.LessThan(1e-4f));
+                expectedOrigin + Vector3.up * 1.7f + (Quaternion.AngleAxis(LightRevealModel.BearingDegrees, Vector3.up) * travel.StartForward) * 120f), Is.LessThan(1e-4f));
             Assert.That(progress.Model.RowingStopped, Is.True);
             Assert.That(progress.Speed, Is.EqualTo(speed));
             Vector3 anchor = storm.LightTarget.position;
             progress.Step(2.02f, 1f); travel.Apply();
             Assert.That(progress.Speed, Is.Zero);
-            Assert.That(Vector3.Distance(storm.LightTarget.position, anchor), Is.LessThan(1e-4f), "Reveal anchor is captured once");
+            Assert.That(Vector3.Distance(storm.LightTarget.position, anchor), Is.LessThan(1e-4f), "Light updates only on the reveal step");
             storm.Step(21.1f);
             Assert.That(Vector3.Distance(storm.LightTarget.position,
-                expectedOrigin + Vector3.up * 1.7f + travel.StartForward * 28f), Is.LessThan(1e-4f));
+                progress.transform.position + Vector3.up * 1.7f + (Quaternion.AngleAxis(LightRevealModel.BearingDegrees, Vector3.up) * travel.StartForward) * 60f), Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void LongArrivalFrameStillKeepsSixtyMetresAfterTheFinalCoast()
+        {
+            Create("XR Interaction Manager").AddComponent<UnityEngine.XR.Interaction.Toolkit.XRInteractionManager>();
+            var progress = Create("Progress").AddComponent<BoatProgress>();
+            var travel = progress.gameObject.AddComponent<BoatTravel>(); travel.Configure(progress);
+            progress.Step(3f, 1f);
+            var storm = Create("Storm").AddComponent<StormEvents>(); storm.Init(progress, progress.transform);
+            storm.timeout = 0f; storm.Step(0f); storm.Step(21.1f);
+            Assert.That(storm.CanChooseLight, Is.True);
+            progress.Step(2.1f); travel.Apply(); storm.Step(0f);
+            Assert.That(Vector3.ProjectOnPlane(storm.LightTarget.position - progress.transform.position, Vector3.up).magnitude,
+                Is.EqualTo(60f).Within(0.001f));
         }
 
         [Test]

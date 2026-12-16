@@ -26,9 +26,10 @@ namespace EyesOnTheLight.Obstacles
             bool synthetic = DesktopMode.IsActive || !Application.isPlaying || !XRSettings.enabled;
             Vector3 headPosition = head != null ? ToLocal(head.position) : Vector3.zero;
             Quaternion inverse = TrackingSpace != null ? Quaternion.Inverse(TrackingSpace.rotation) : Quaternion.identity;
+            var eyeHeight = !DesktopMode.IsActive && head != null ? head.GetComponentInParent<HeadsetEyeHeight>() : null;
             return new PoseSample
             {
-                time = time, head = headPosition,
+                time = time, head = headPosition, worldHead = head != null ? head.position : Vector3.zero,
                 rigPosition = TrackingSpace != null ? TrackingSpace.position : Vector3.zero,
                 left = leftHand != null ? ToLocal(leftHand.position) : Vector3.zero,
                 right = rightHand != null ? ToLocal(rightHand.position) : Vector3.zero,
@@ -39,7 +40,8 @@ namespace EyesOnTheLight.Obstacles
                 leftTracked = leftHand != null && (synthetic || Tracked(XRNode.LeftHand)),
                 rightTracked = rightHand != null && (synthetic || Tracked(XRNode.RightHand)),
                 lean = PoseHistory.SmoothLean(previousLean, headPosition.x - (pose != null ? pose.CenterX : 0f), dt),
-                desktopDuck = DesktopMode.IsActive && pose != null && pose.IsDucking
+                desktopDuck = DesktopMode.IsActive && pose != null && pose.IsDucking,
+                eyeHeightLift = eyeHeight != null ? eyeHeight.AppliedLift : 0f
             };
         }
 
@@ -64,6 +66,13 @@ namespace EyesOnTheLight.Obstacles
         // BodyPoseDetector measures head.localPosition.x in this coordinate system.
         public Transform TrackingSpace => head != null && head.parent != null ? head.parent : originRoot;
         public float WaterHeight => originRoot != null ? originRoot.position.y : 0f;
+        public float ForwardSpeed => originRoot != null && originRoot.TryGetComponent<ArmSwingLocomotion>(out var arm)
+            ? Mathf.Max(0f, Vector3.Dot(Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized * arm.CurrentSpeed, Forward)) : 0f;
+
+        // Predict once, intentionally short of arrival: both continuing and stopping clear the area.
+        public Vector3 PredictHazard(float seconds, float minimumAhead = 0f) =>
+            new Vector3(head.position.x, WaterHeight, head.position.z)
+            + Forward * ObstacleJudge.PredictDistance(ForwardSpeed, seconds, minimumAhead);
         public FearLookDetector Fear => gauge != null && gauge.fearLookDetector != null
             ? gauge.fearLookDetector
             : originRoot != null ? originRoot.GetComponentInChildren<FearLookDetector>() : null;

@@ -14,6 +14,7 @@ namespace EyesOnTheLight.Flow
         [Min(0f)] public float stormLightIntensity = 0.25f;
         [Min(0f)] public float calmLightIntensity = 1f;
         public bool IsStorm { get; private set; }
+        public Scenery.StormRainRig stormRain;
 
         private void Start() => Apply(stormOnStart);
 
@@ -35,6 +36,7 @@ namespace EyesOnTheLight.Flow
         private void Apply(bool storm)
         {
             IsStorm = storm;
+            if (stormRain != null) stormRain.SetStorm(storm);
             if (rain != null)
             {
                 var emission = rain.emission;

@@ -166,7 +166,7 @@
   "hints": [
     {
       "id": "T0-1",
-      "text": "Push the left stick to aim where you want to go, then release to teleport. Use the right stick to turn.",
+      "text": "Swing both controllers up and down to walk where you look. Use the right stick to turn and the left stick to teleport.",
       "desktop": "WASD",
       "icon": "stick"
     },
@@ -184,7 +184,7 @@
     },
     {
       "id": "T0-4",
-      "text": "Grab the knot and pull it hard outward (3 times).",
+      "text": "Grip the knot or the rope and pull it hard toward you (3 times)",
       "desktop": "",
       "icon": "grip"
     },

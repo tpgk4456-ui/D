@@ -73,6 +73,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6303818255995492756, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
   m_PrefabInstance: {fileID: 8483694616241410570}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &5505937035064055856 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4167280743394806330, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
+  m_PrefabInstance: {fileID: 8483694616241410570}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &8754235301397507931 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 6f1c36e2478a4b78b82ec2be47331faf, type: 3}
@@ -93,4 +98,6 @@ MonoBehaviour:
   rowing: {fileID: 0}
   leftArm: {fileID: 2506123450440829854}
   rightArm: {fileID: 0}
-  amplitude: 14
+  torso: {fileID: 5505937035064055856}
+  amplitude: 30
+  hipPivot: {x: -0.8, y: 0.65, z: -0.8419803}

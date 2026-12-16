@@ -29,3 +29,6 @@
 # Orchestration scratch (logs, test results, snapshots, offline builds, backups); keep task briefs only
 /.orchestra/*
 !/.orchestra/task-*.md
+
+# Unity/Gradle native build scratch
+/.utmp/

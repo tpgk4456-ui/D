@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Storm Pattern
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstaclePattern
   entries:
-  - time: 3
+  - time: 0.9523809
     type: 2
     side: 0
     required: 1
@@ -22,153 +22,45 @@ MonoBehaviour:
       spawnDistance: 6
       sideAngle: 90
       speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 8
+  - time: 4.5238094
     type: 3
-    side: 0
+    side: 2
     required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
       sideAngle: 90
       speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 13
+  - time: 8.095239
     type: 2
     side: 1
-    required: 0
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
       sideAngle: 90
       speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 18
+  - time: 11.666667
     type: 3
-    side: 1
-    required: 0
+    side: 2
+    required: 1
     parameters:
       telegraphDuration: -1
       spawnDistance: 6
       sideAngle: 90
       speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 23
-    type: 2
-    side: 0
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 28
-    type: 3
-    side: 0
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 33
-    type: 2
-    side: 1
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 38
-    type: 3
-    side: 1
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 43
-    type: 2
-    side: 0
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 48
-    type: 3
-    side: 0
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 53
-    type: 2
-    side: 1
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
-  - time: 58
-    type: 3
-    side: 1
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 29dad1205a3cd2c4b96c92d5b800330e, type: 3}
-  - time: 63
-    type: 2
-    side: 0
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 0474ffb496f4d9048afbde3d65d45e83, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -182,7 +74,7 @@ MonoBehaviour:
   m_Name: Storm
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: Storm
-  duration: 70
-  startProgress: 0.35
-  endProgress: 0.6
+  duration: 14.404762
+  startProgress: 0.2
+  endProgress: 0.75
   pattern: {fileID: -2984806142241695477}

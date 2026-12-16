@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Arrival
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: Arrival
-  duration: 20
-  startProgress: 0.85
+  duration: 2.0952377
+  startProgress: 0.92
   endProgress: 1
   pattern: {fileID: 5499129067113876972}
 --- !u!114 &5499129067113876972

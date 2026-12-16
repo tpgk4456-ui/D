@@ -136,6 +136,12 @@ namespace EyesOnTheLight.Story
         }
         private void Follow(float dt)
         {
+            if (panel != null && HeadsetUiMaterial.IsHeadset)
+            {
+                panel.HeadsetElevation = database != null && database.TryGetHint("T4", out _) ? 30f : (float?)null;
+                panel.Follow(dt);
+                return;
+            }
             panel?.Follow(dt);
             if (panel == null || cameraHead == null || !database.TryGetHint("T4", out _)) return;
             // Only S2 owns this HUD. S0/S1/S3 keep the existing horizon-relative layout.

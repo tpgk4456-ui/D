@@ -31,6 +31,14 @@ namespace EyesOnTheLight.EditorTools
             // The URP template turns off domain/scene reload; static game state must reset between plays.
             EditorSettings.enterPlayModeOptionsEnabled = false;
 
+            var openXR = UnityEngine.XR.OpenXR.OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Standalone);
+            if (openXR != null && openXR.renderMode != UnityEngine.XR.OpenXR.OpenXRSettings.RenderMode.MultiPass)
+            {
+                // Repair the open Editor's cached setting: PC instanced uGUI misses the right eye.
+                openXR.renderMode = UnityEngine.XR.OpenXR.OpenXRSettings.RenderMode.MultiPass;
+                EditorUtility.SetDirty(openXR);
+                AssetDatabase.SaveAssets();
+            }
             ApplyPcHeadsetSetting();
 
             if (title != null && !SessionState.GetBool(OpenedKey, false) && !EditorApplication.isPlayingOrWillChangePlaymode)

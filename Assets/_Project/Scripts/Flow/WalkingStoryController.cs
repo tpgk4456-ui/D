@@ -42,8 +42,6 @@ namespace EyesOnTheLight.Flow
             director.OnNearLight += NearLight;
             director.OnArrived += Arrived;
             ObstacleEvents.OnWarning += Warning;
-            ObstacleEvents.OnHit += Hit;
-            ObstacleEvents.OnDeflected += Deflected;
             ObstacleEvents.OnPassed += Passed;
             // Let T4 teach winding rather than finishing immediately on the default full spring.
             gauge.SetSpring(0.5f);
@@ -130,8 +128,6 @@ namespace EyesOnTheLight.Flow
             {
                 case ObstacleType.FloatingDebris:
                     Story.Hints.ShowOnce("T7"); WarningBark("S2_11"); break;
-                case ObstacleType.FlyingDebris:
-                    Story.Hints.ShowOnce("T8"); WarningBark("S2_20", direction); break;
                 case ObstacleType.SideWave:
                     Story.Hints.ShowOnce("T9"); WarningBark("S2_31", direction); break;
                 case ObstacleType.Lightning:
@@ -152,23 +148,12 @@ namespace EyesOnTheLight.Flow
             else if (first) Story.BarkOnce(id);
             else Story.Bark(id);
         }
-        private void Deflected(FlyingDebris debris)
-        {
-            if (debris.Context != director.player) return;
-            Story.BarkOnce("S2_21"); Story.CompleteHint("T8");
-        }
-        private void Hit(ObstacleType type)
-        {
-            if (!running) return;
-            if (type == ObstacleType.FlyingDebris) { Story.BarkOnce("S2_22"); Story.CompleteHint("T8"); }
-        }
         private void Passed(ObstacleBase obstacle)
         {
             if (obstacle.Context != director.player) return;
             switch (obstacle.Type)
             {
                 case ObstacleType.FloatingDebris: Story.CompleteHint("T7"); break;
-                case ObstacleType.FlyingDebris: Story.CompleteHint("T8"); break;
                 case ObstacleType.SideWave: Story.CompleteHint("T9"); break;
                 case ObstacleType.Lightning: Story.CompleteHint("T10"); break;
                 case ObstacleType.WaveWall:
@@ -199,8 +184,6 @@ namespace EyesOnTheLight.Flow
             director.OnNearLight -= NearLight;
             director.OnArrived -= Arrived;
             ObstacleEvents.OnWarning -= Warning;
-            ObstacleEvents.OnHit -= Hit;
-            ObstacleEvents.OnDeflected -= Deflected;
             ObstacleEvents.OnPassed -= Passed;
         }
     }
