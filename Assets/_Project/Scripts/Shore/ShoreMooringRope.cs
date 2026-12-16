@@ -62,6 +62,7 @@ namespace EyesOnTheLight.Shore
                 drift = Vector3.MoveTowards(drift, Vector3.right * 0.3f, dt * 0.12f);
             shore.boat.position = home + drift + jolt + (shore.State.RopeDone ? Vector3.up * (Mathf.Sin(time * 1.3f) * BoatBob) : Vector3.zero);
 
+            shore.knot.FitRopeGrip(shore.knot.AttachPoint, shore.bow.position);
             if (shore.State.RopeDone) { shore.bowLine.enabled = false; return; }
             var line = shore.bowLine;
             line.positionCount = SegmentCount;

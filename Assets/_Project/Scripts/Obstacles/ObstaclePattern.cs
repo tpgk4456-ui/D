@@ -15,7 +15,7 @@ namespace EyesOnTheLight.Obstacles
         [Min(0.5f)] public float spawnDistance = 6f;
         [Range(60f, 120f)] public float sideAngle = 90f;
         [Min(0.01f)] public float speed = 4f;
-        [Min(0.01f)] public float radius = 1.2f;
+        [Min(0.01f)] public float radius = 2.2f;
         [Min(0.1f)] public float flightLifetime = 4f;
         public AudioClip telegraphSound;
     }
@@ -26,7 +26,7 @@ namespace EyesOnTheLight.Obstacles
         [Min(0f)] public float time;
         public ObstacleType type;
         public ObstacleSide side = ObstacleSide.Auto;
-        [Tooltip("Must resolve before leaving this walk section. Time/duration also sets its progress trigger.")]
+        [Tooltip("Must resolve before leaving this walk section. Time/duration selects the distance trigger in a progress run.")]
         public bool required;
         public ObstacleParameters parameters = new ObstacleParameters();
     }

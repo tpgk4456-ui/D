@@ -213,7 +213,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(40000)]
-        public IEnumerator HoldingROnlyGivesOneGentleStrokeWhileDisciplesKeepTheBeat()
+        public IEnumerator HoldingROnlyGivesOneGentleSynchronizedStrokeThenDisciplesRest()
         {
             yield return LoadBoat();
             var progress = Object.FindAnyObjectByType<BoatProgress>();
@@ -235,6 +235,9 @@ namespace EyesOnTheLight.Tests
             yield return new WaitForSeconds(3f);
             Assert.That(rowing.Rhythm.PerfectCount + rowing.Rhythm.GoodCount, Is.Zero);
             Assert.That(rowing.Rhythm.OffBeatCount, Is.EqualTo(1), "Holding R cannot create more rising edges");
+            Assert.That(rower.IsStroking, Is.False);
+            Assert.That(rower.BodyLeanDegrees, Is.Zero);
+            Assert.That(rower.ArmPullDegrees, Is.Zero);
             Assert.That(progress.Distance, Is.GreaterThan(0f));
             yield return new WaitForSeconds(30f);
             Assert.That(progress.Speed, Is.Zero);
@@ -319,7 +322,7 @@ namespace EyesOnTheLight.Tests
             Assert.That(progress.Distance, Is.GreaterThan(revealDistance));
             Assert.That(visual.Brightness, Is.Zero);
             Assert.That(visual.FigureOpacity, Is.Zero);
-            Assert.That(storm.Reveal.Distance, Is.GreaterThanOrEqualTo(50f));
+            Assert.That(storm.Reveal.Distance, Is.GreaterThanOrEqualTo(60f));
             storm.Step(6.9f);
             Assert.That(visual.Brightness, Is.LessThan(1f));
             Assert.That(storm.Reveal.Distance, Is.EqualTo(120f));
@@ -327,7 +330,11 @@ namespace EyesOnTheLight.Tests
             storm.Step(0.1f);
             Assert.That(visual.Brightness, Is.EqualTo(1f).Within(0.00001f));
             storm.Step(14.1f);
-            Assert.That(storm.Reveal.Distance, Is.InRange(25f, 30f));
+            Assert.That(storm.Reveal.Distance, Is.EqualTo(60f));
+            Vector3 bearing = Quaternion.AngleAxis(LightRevealModel.BearingDegrees, Vector3.up)
+                * Vector3.ProjectOnPlane(storm.boat.forward, Vector3.up).normalized;
+            Vector3 expectedTarget = storm.boat.position + Vector3.up * 1.7f + bearing * LightRevealModel.StopDistance;
+            Assert.That(Vector3.Distance(storm.LightTarget.position, expectedTarget), Is.LessThan(0.001f));
             Assert.That(visual.FigureOpacity, Is.EqualTo(1f));
             Assert.That(story.Story.Dialogue.IsOpen, Is.True);
             Assert.That(storm.CanChooseLight, Is.False);

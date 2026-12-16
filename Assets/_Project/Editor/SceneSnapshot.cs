@@ -52,9 +52,120 @@ namespace EyesOnTheLight.EditorTools
             TitleViews(dir);
             ShoreViews(dir);
             StoryViews(dir);
+            Boat08bViews(dir);
             CloseUp(dir);
             ObstacleLineup(dir);
+            StormLook08cViews(dir);
             Debug.Log("SNAPSHOT_COMPLETE " + dir);
+        }
+
+        // Saved S1, from the seated camera: held-oar poses, judgment colours and the 60 m arrival.
+        // EditMode does not run Start/LateUpdate, so explicitly configure and sample each visual.
+        public static void Boat08bViews(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            EditorSceneManager.OpenScene(Scenes[1], OpenSceneMode.Single);
+            var camera = Camera.main;
+            var rowing = Object.FindAnyObjectByType<Boat.SwingRowing>();
+            if (camera == null || rowing == null) throw new InvalidOperationException("Missing S1 rowing snapshot context.");
+            var rowers = Object.FindObjectsByType<Boat.DiscipleRower>();
+            var oars = Object.FindObjectsByType<Boat.Oar>();
+            if (rowers.Length != 2 || rowers.Any(r => r.torso == null))
+                throw new InvalidOperationException("Run Migration08b before rowing snapshots.");
+            rowing.progress.Model.Paused = false;
+            foreach (var rower in rowers) rower.Configure(rower.leftArm, rower.rightArm, rowing, rower.amplitude);
+            foreach (var oar in oars) oar.Configure(rowing, oar.side);
+            var hud = Object.FindAnyObjectByType<Boat.RhythmRingHud>();
+            hud.Configure(rowing, camera.transform);
+            rowing.Rhythm.Tick(Boat.RhythmRowingModel.LeadSeconds); rowing.Rhythm.Stroke();
+            Pose(0.16d, "S1_rowers_catch_perfect-blue.png");
+            Pose(0.34d, "S1_rowers_drive.png");
+            Pose(0.31d, "S1_rowers_recovered.png");
+            rowing.Rhythm.Tick(0.34d); rowing.Rhythm.Stroke(); hud.Refresh(0f);
+            Save("S1_judgment_good-yellow.png");
+            var storm = Object.FindAnyObjectByType<Boat.StormEvents>();
+            var target = storm.LightTarget;
+            target.position = storm.boat.position + Vector3.up * 1.7f + Quaternion.AngleAxis(Boat.LightRevealModel.BearingDegrees, Vector3.up) * storm.boat.forward * Boat.LightRevealModel.StopDistance;
+            target.gameObject.SetActive(true); target.GetComponent<Boat.BoatLightReveal>().Apply(1f, 1f);
+            rowing.progress.Model.BeginCoast(); hud.Refresh(0f);
+            Save("S1_light_60m_arrived.png");
+
+            void Pose(double seconds, string name)
+            {
+                rowing.Rhythm.Tick(seconds);
+                foreach (var rower in rowers) rower.ApplyStroke();
+                foreach (var oar in oars) oar.ApplyStroke();
+                hud.Refresh((float)seconds); Save(name);
+            }
+            void Save(string name)
+            {
+                Texture2D texture = null;
+                try { texture = Capture(camera); File.WriteAllBytes(Path.Combine(dir, name), texture.EncodeToPNG()); }
+                finally { if (texture != null) Object.DestroyImmediate(texture); }
+            }
+        }
+
+        // Deterministic views of the new storm look. Never saves the temporary camera/hazard changes.
+        public static void StormLook08cViews(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            float previousTime = Scenery.StormSea.TimeOverride;
+            try
+            {
+                Scenery.StormSea.TimeOverride = 12f;
+                EditorSceneManager.OpenScene(Scenes[1], OpenSceneMode.Single);
+                var camera = Camera.main;
+                var lens = camera != null ? camera.GetComponent<Scenery.StormLens>() : null;
+                if (lens == null) throw new InvalidOperationException("Run Migration08c before storm captures.");
+                try
+                {
+                    foreach (var sea in Object.FindObjectsByType<Scenery.StormSea>(FindObjectsSortMode.None)) sea.ApplySettings();
+                    foreach (var rain in Object.FindObjectsByType<Scenery.StormRainRig>(FindObjectsSortMode.None)) rain.Preview();
+                    lens.PreviewStrokePeak();
+                    Write(camera, "S1_stroke-peak.png");
+                }
+                finally { lens.ResetEffects(); }
+                EditorSceneManager.OpenScene(Scenes[2], OpenSceneMode.Single);
+                camera = Camera.main;
+                var spawner = Object.FindAnyObjectByType<ObstacleSpawner>();
+                if (camera == null || spawner == null) throw new InvalidOperationException("Missing S2 snapshot context.");
+                var created = new System.Collections.Generic.List<GameObject>();
+                try
+                {
+                    Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
+                    Vector3 right = Vector3.Cross(Vector3.up, forward);
+                    Vector3 origin = new Vector3(camera.transform.position.x, 0, camera.transform.position.z);
+                    foreach (var item in new[] {
+                        (ObstacleType.SideWave, ObstacleSide.Left, origin + forward * 9f - right * 4f),
+                        (ObstacleType.WaveWall, ObstacleSide.Front, origin + forward * 22f + right * 3f),
+                        (ObstacleType.Lightning, ObstacleSide.Front, origin + forward * 7f + right * 2.4f + Vector3.up * 0.03f) })
+                    {
+                        var obstacle = ObstacleFactory.Create(item.Item1, spawner.player, item.Item2);
+                        created.Add(obstacle.gameObject); obstacle.transform.position = item.Item3;
+                        if (obstacle.visualCue != null) obstacle.visualCue.SetActive(item.Item1 == ObstacleType.Lightning);
+                        if (obstacle.activeVisual != null) obstacle.activeVisual.SetActive(item.Item1 != ObstacleType.Lightning);
+                        // Factory markers deliberately hold a predicted world centre. Recreate them
+                        // at the staged position so EditMode cannot leave their height samples behind.
+                        foreach (var marker in obstacle.GetComponentsInChildren<GroundHazardMarker>(true))
+                            Object.DestroyImmediate(marker.gameObject);
+                        GroundHazardMarker.Create(obstacle,
+                            item.Item1 == ObstacleType.SideWave ? item.Item3 + right * 4f : item.Item3,
+                            forward, item.Item2);
+                    }
+                    foreach (var sea in Object.FindObjectsByType<Scenery.StormSea>(FindObjectsSortMode.None)) sea.ApplySettings();
+                    foreach (var rain in Object.FindObjectsByType<Scenery.StormRainRig>(FindObjectsSortMode.None)) rain.Preview();
+                    Write(camera, "S2_storm-hazards.png");
+                }
+                finally { foreach (var go in created) Object.DestroyImmediate(go); }
+            }
+            finally { Scenery.StormSea.TimeOverride = previousTime; }
+
+            void Write(Camera camera, string name)
+            {
+                Texture2D texture = null;
+                try { texture = Capture(camera); File.WriteAllBytes(Path.Combine(dir, name), texture.EncodeToPNG()); }
+                finally { if (texture != null) Object.DestroyImmediate(texture); }
+            }
         }
 
         private static void TitleViews(string dir)
@@ -193,13 +304,13 @@ namespace EyesOnTheLight.EditorTools
                 // Frame the arrived light relative to the boat's saved start, not world zero.
                 var boat = Object.FindAnyObjectByType<Boat.BoatTravel>();
                 if (boat != null) light.position = boat.transform.position + Vector3.up * 1.7f
-                    + boat.StartForward * Boat.LightRevealModel.StopDistance;
+                    + Quaternion.AngleAxis(Boat.LightRevealModel.BearingDegrees, Vector3.up) * boat.StartForward * Boat.LightRevealModel.StopDistance;
                 story.PlaySequence(new[] { "S1_33" });
                 story.Dialogue.Advance();
                 story.Dialogue.RefreshPresentation();
                 Save("S1_light_dialogue.png", camera);
                 light.position = camera.transform.position
-                    + Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * Boat.LightRevealModel.StopDistance;
+                    + Quaternion.AngleAxis(Boat.LightRevealModel.BearingDegrees, Vector3.up) * Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized * Boat.LightRevealModel.StopDistance;
                 story.Dialogue.Cancel();
                 story.Hints.ShowOnce("T3");
                 story.Hints.RefreshPresentation();
@@ -380,6 +491,9 @@ namespace EyesOnTheLight.EditorTools
                 camera.targetTexture = rt;
                 camera.aspect = Width / (float)Height;
                 lightning = PrepareForCapture(camera);
+                // LateUpdate does not run in EditMode: keep the sea out of the hull as it is in play.
+                foreach (var mask in camera.gameObject.scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<Boat.HullWaterMask>())) mask.Apply();
                 foreach (var state in faith) state.hud.PrepareForCapture(camera);
                 Canvas.ForceUpdateCanvases();
                 foreach (var hint in camera.gameObject.scene.GetRootGameObjects()

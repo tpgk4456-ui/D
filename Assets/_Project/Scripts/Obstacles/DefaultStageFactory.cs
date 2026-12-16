@@ -5,45 +5,32 @@ namespace EyesOnTheLight.Obstacles
 {
     public static class DefaultStageFactory
     {
-        // Caller owns the in-memory sections and their patterns; no project assets are created.
+        public const float RouteLength = 110f;
+        // Time is a normalized authoring coordinate in a progress run, never a spawn clock.
         public static List<StageSection> Create()
         {
             var sections = new List<StageSection>
             {
-                Section("Practice", 40f, 0f, 0.12f), Section("DebrisField", 70f, 0.12f, 0.35f),
-                Section("Storm", 70f, 0.35f, 0.60f), Section("WaveWall", 40f, 0.60f, 0.85f),
-                Section("Arrival", 20f, 0.85f, 1f)
+                Section("Practice", 0f, 0.08f), Section("DebrisField", 0.08f, 0.20f),
+                Section("Storm", 0.20f, 0.75f), Section("WaveWall", 0.75f, 0.92f),
+                Section("Arrival", 0.92f, 1f)
             };
-            Add(sections[0], 5f, ObstacleType.FloatingDebris, ObstacleSide.Front);
-            for (int i = 0; i < 6; i++)
-                Add(sections[1], i * 10f, ObstacleType.FloatingDebris, ObstacleSide.Front);
-            for (int i = 0; i < 11; i++)
-                Add(sections[1], 4f + i * 6f, ObstacleType.FlyingDebris,
-                    i % 2 == 0 ? ObstacleSide.Left : ObstacleSide.Right);
-            for (int i = 0; i < 13; i++)
-                Add(sections[2], 3f + i * 5f, i % 2 == 0 ? ObstacleType.SideWave : ObstacleType.Lightning,
-                    (i / 2) % 2 == 0 ? ObstacleSide.Left : ObstacleSide.Right);
-            Add(sections[3], 5f, ObstacleType.WaveWall, ObstacleSide.Front);
-            Add(sections[3], 23f, ObstacleType.WaveWall, ObstacleSide.Front);
-            foreach (StageSection section in sections)
-            {
-                section.pattern.entries.Sort((a, b) => a.time.CompareTo(b.time));
-                // Keep repeat hazards at their original cadence; the first encounter of each type
-                // also has a distance trigger, so a quick walker cannot skip the lesson.
-                foreach (ObstacleEntry entry in section.pattern.entries)
-                    entry.required = (section == sections[0] && entry.type == ObstacleType.FloatingDebris)
-                        || (section == sections[1] && entry.type == ObstacleType.FlyingDebris && entry.time == 4f)
-                        || (section == sections[2] && entry.time <= 8f)
-                        || (section == sections[3] && entry.time == 5f);
-            }
+            Add(sections[0], 0f, ObstacleType.FloatingDebris, ObstacleSide.Front);
+            Add(sections[1], 9f, ObstacleType.FloatingDebris, ObstacleSide.Front);
+            Add(sections[1], 16f, ObstacleType.FloatingDebris, ObstacleSide.Front);
+            Add(sections[2], 26f, ObstacleType.SideWave, ObstacleSide.Left);
+            Add(sections[2], 41f, ObstacleType.Lightning, ObstacleSide.Front);
+            Add(sections[2], 56f, ObstacleType.SideWave, ObstacleSide.Right);
+            Add(sections[2], 71f, ObstacleType.Lightning, ObstacleSide.Front);
+            Add(sections[3], 85f, ObstacleType.WaveWall, ObstacleSide.Front);
             return sections;
         }
 
-        private static StageSection Section(string name, float duration, float startProgress, float endProgress)
+        private static StageSection Section(string name, float startProgress, float endProgress)
         {
             var section = ScriptableObject.CreateInstance<StageSection>();
             section.name = section.sectionName = name;
-            section.duration = duration;
+            section.duration = (endProgress - startProgress) * RouteLength / ArmSwingModel.DesktopSpeed;
             section.startProgress = startProgress;
             section.endProgress = endProgress;
             section.pattern = ScriptableObject.CreateInstance<ObstaclePattern>();
@@ -51,9 +38,15 @@ namespace EyesOnTheLight.Obstacles
             return section;
         }
 
-        private static void Add(StageSection section, float time, ObstacleType type, ObstacleSide side)
+        private static void Add(StageSection section, float metres, ObstacleType type, ObstacleSide side)
         {
-            section.pattern.entries.Add(new ObstacleEntry { time = time, type = type, side = side });
+            section.pattern.entries.Add(new ObstacleEntry
+            {
+                time = (metres / RouteLength - section.startProgress)
+                    / (section.endProgress - section.startProgress) * section.duration,
+                type = type, side = side, required = true,
+                parameters = new ObstacleParameters { spawnDistance = type == ObstacleType.FloatingDebris ? 3f : 6f }
+            });
         }
     }
 }

@@ -19,6 +19,24 @@ namespace EyesOnTheLight.Ending
         [SerializeField] private Transform head;
         private RunStats displayedStats;
         private bool displayedBasket;
+        private bool headsetPlaced;
+        private void PlaceResults()
+        {
+            if (!HeadsetUiMaterial.IsHeadset) { WorldSpaceUI.PlaceInFront(PanelCanvas.transform, head); return; }
+            if (head == null || headsetPlaced) return;
+            if (PanelCanvas.transform.Find("Result Backdrop") == null)
+            {
+                var backdrop = RoundedPanel.Create(PanelCanvas.transform, "Result Backdrop", Vector2.zero,
+                    new Vector2(1200f, 900f), EyesOnTheLight.Story.StoryPanel.Backdrop);
+                backdrop.transform.SetAsFirstSibling();
+            }
+            PanelCanvas.transform.localScale = Vector3.one * 0.001f;
+            Vector3 forward = Vector3.ProjectOnPlane(head.forward, Vector3.up).normalized;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward = Quaternion.Euler(0f, 28f, 0f) * forward;
+            PanelCanvas.transform.SetPositionAndRotation(head.position + forward * 1.6f, Quaternion.LookRotation(forward, Vector3.up));
+            HeadsetUiMaterial.Apply(PanelCanvas); headsetPlaced = true;
+        }
 
         public void Configure(SceneFlow sceneFlow, Transform cameraHead, Font font = null)
         {
@@ -67,7 +85,7 @@ namespace EyesOnTheLight.Ending
             displayedStats = stats;
             displayedBasket = ShoreRunProgress.BasketLoaded;
             RefreshSummary();
-            WorldSpaceUI.PlaceInFront(PanelCanvas.transform, head);
+            PlaceResults();
             PanelCanvas.gameObject.SetActive(true);
         }
         private void RefreshSummary()

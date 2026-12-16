@@ -4,7 +4,9 @@ namespace EyesOnTheLight.Boat
 {
     public sealed class LightRevealModel
     {
-        public const float FadeSeconds = 7f, ApproachSeconds = 14f, StartDistance = 120f, StopDistance = 28f;
+        public const float FadeSeconds = 7f, ApproachSeconds = 14f, StartDistance = 120f, StopDistance = 60f;
+        /// <summary>Degrees off the bow (left), so the mast never hides the figure from the player's seat.</summary>
+        public const float BearingDegrees = -5.5f;
         private double elapsed;
         public float Brightness => Smooth((float)(elapsed / FadeSeconds));
         public float Approach => Smooth((float)((elapsed - FadeSeconds) / ApproachSeconds));

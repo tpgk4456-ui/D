@@ -6,10 +6,11 @@ namespace EyesOnTheLight.Obstacles
     public struct PoseSample
     {
         public float time;
-        public Vector3 head, left, right, rigPosition;
+        public Vector3 head, left, right, rigPosition, worldHead;
         public Quaternion headRotation, leftRotation, rightRotation;
         public bool headTracked, leftTracked, rightTracked, desktopDuck;
         public float lean;
+        public float eyeHeightLift;
         public bool Tracked => headTracked && leftTracked && rightTracked;
     }
 

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WaveWall Pattern
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.ObstaclePattern
   entries:
-  - time: 5
+  - time: 0.59523815
     type: 4
     side: 2
     required: 1
@@ -22,19 +22,7 @@ MonoBehaviour:
       spawnDistance: 6
       sideAngle: 90
       speed: 4
-      radius: 1.2
-      flightLifetime: 4
-      telegraphSound: {fileID: 8300000, guid: 3264fff650973dc4e919c203f5510e2e, type: 3}
-  - time: 23
-    type: 4
-    side: 2
-    required: 0
-    parameters:
-      telegraphDuration: -1
-      spawnDistance: 6
-      sideAngle: 90
-      speed: 4
-      radius: 1.2
+      radius: 2.2
       flightLifetime: 4
       telegraphSound: {fileID: 8300000, guid: 3264fff650973dc4e919c203f5510e2e, type: 3}
 --- !u!114 &11400000
@@ -50,7 +38,7 @@ MonoBehaviour:
   m_Name: WaveWall
   m_EditorClassIdentifier: EyesOnTheLight.Runtime::EyesOnTheLight.Obstacles.StageSection
   sectionName: WaveWall
-  duration: 40
-  startProgress: 0.6
-  endProgress: 0.85
+  duration: 4.4523816
+  startProgress: 0.75
+  endProgress: 0.92
   pattern: {fileID: -617388002868490903}

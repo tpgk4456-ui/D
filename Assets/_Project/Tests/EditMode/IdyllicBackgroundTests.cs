@@ -104,15 +104,10 @@ namespace EyesOnTheLight.Tests
                 Assert.That(storm, Is.Not.Null);
                 Assert.That(storm, Is.Not.SameAs(skybox));
                 Assert.That(AssetDatabase.GetAssetPath(storm), Is.EqualTo(
-                    SceneBuilder.GeneratedFolder + "/Idyllic/S1 Idyllic Storm Skybox.mat"));
-                Assert.That(storm.shader, Is.SameAs(skybox.shader));
-                Assert.That(storm.GetTexture("_Tex"), Is.Not.Null);
-                Assert.That(storm.GetTexture("_Tex"), Is.SameAs(skybox.GetTexture("_Tex")), "Keep the package cloud shapes");
-                Assert.That(storm.GetFloat("_Rotation"), Is.EqualTo(skybox.GetFloat("_Rotation")));
-                Assert.That(storm.GetFloat("_Exposure"), Is.EqualTo(0.38f).Within(0.0001f));
-                Assert.That(storm.GetFloat("_Exposure"), Is.LessThan(skybox.GetFloat("_Exposure")));
-                // Serialized colours round-trip with float error; compare within a small tolerance.
-                Assert.That(Vector4.Distance(storm.GetColor("_Tint"), new Color(0.25f, 0.29f, 0.35f, 1f)), Is.LessThan(0.002f));
+                    SceneBuilder.GeneratedFolder + "/Storm08c/" + (index == 1 ? "S1_Boat" : "S2_WalkOnWater") + " Typhoon Sky.mat"));
+                Assert.That(storm.shader.name, Is.EqualTo("EyesOnTheLight/TyphoonSky"));
+                Assert.That(storm.GetFloat("_Exposure"), Is.EqualTo(1f));
+                Assert.That(Vector4.Distance(storm.GetColor("_BaseColor"), new Color(0.018f,0.025f,0.037f,1f)), Is.LessThan(0.002f));
             }
             else
             {
@@ -161,10 +156,10 @@ namespace EyesOnTheLight.Tests
             {
                 var weather = All<WeatherController>().Single();
                 Assert.That(weather.stormOnStart, Is.True);
-                Assert.That(weather.stormLightIntensity, Is.EqualTo(0.25f));
+                Assert.That(weather.stormLightIntensity, Is.EqualTo(0.18f));
                 Assert.That(RenderSettings.fog, Is.True);
-                Assert.That(RenderSettings.fogDensity, Is.EqualTo(index == 1 ? 0.0075f : 0.0045f).Within(0.00001f));
-                Assert.That(Vector4.Distance(RenderSettings.fogColor, new Color(0.10f, 0.15f, 0.24f)), Is.LessThan(0.002f));
+                Assert.That(RenderSettings.fogDensity, Is.EqualTo(0.009f).Within(0.00001f));
+                Assert.That(Vector4.Distance(RenderSettings.fogColor, new Color(0.022f, 0.03f, 0.043f)), Is.LessThan(0.002f));
             }
             else
             {

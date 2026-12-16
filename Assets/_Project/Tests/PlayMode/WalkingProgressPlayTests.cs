@@ -113,7 +113,7 @@ namespace EyesOnTheLight.Tests
         }
 
         [UnityTest, Timeout(25000)]
-        public IEnumerator RIsTheOnlyDesktopWalkingKeyAndStillRequiresLookingAway()
+        public IEnumerator RIsTheOnlyDesktopWalkingKeyAndWorksWhileLookingAtTheLight()
         {
             yield return LoadAndSkipImmediately();
             var arm = director.player.originRoot.GetComponent<ArmSwingLocomotion>();
@@ -131,13 +131,13 @@ namespace EyesOnTheLight.Tests
             Keys(Key.R);
             yield return new WaitForSeconds(0.3f);
             Assert.That(director.player.originRoot.position.z, Is.GreaterThan(before.z + 0.03f));
-            // Focus gating remains identical for desktop R and tracked arm swing.
+            // Looking at the light winds the spring and never stops the walk.
             Keys(); rig.SetLookAngles(0f, 0f);
             yield return null; yield return null;
             before = director.player.originRoot.position;
             Keys(Key.R); yield return new WaitForSeconds(0.3f);
             Assert.That(director.player.gauge.IsFocused, Is.True);
-            Assert.That(Vector3.Distance(before, director.player.originRoot.position), Is.LessThan(0.001f));
+            Assert.That(director.player.originRoot.position.z, Is.GreaterThan(before.z + 0.03f));
             director.story.Story.PlaySequence(new[] { "S2_01" });
             yield return null;
             Assert.That(hud.IsVisible, Is.False);
@@ -305,8 +305,9 @@ namespace EyesOnTheLight.Tests
                 : $"elapsed={Time.time - started:F1}s, director unloaded, passed=[{string.Join(",", passed)}]";
             Assert.That(arrivedAfterWall, Is.True, "Arrival waits for the WaveWall's completed passage; " + state);
             Assert.That(hiddenAtArrival, Is.True, "The HUD must hide as soon as arrival is announced.");
-            Assert.That(warned, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
-            Assert.That(passed, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
+            Assert.That(warned, Is.EquivalentTo(new[] { ObstacleType.FloatingDebris, ObstacleType.SideWave, ObstacleType.Lightning, ObstacleType.WaveWall }));
+            Assert.That(warned, Has.No.Member(ObstacleType.FlyingDebris));
+            Assert.That(passed, Is.EquivalentTo(warned));
             LogAssert.NoUnexpectedReceived();
         }
     }

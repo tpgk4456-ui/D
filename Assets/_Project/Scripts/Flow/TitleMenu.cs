@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -218,7 +218,13 @@ namespace EyesOnTheLight.Flow
             var camera = head.GetComponent<Camera>();
             if (!DesktopMode.IsActive || camera == null)
             {
-                WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, distance);
+                WorldSpaceUI.PlaceInFront(MenuCanvas.transform, head, HeadsetUiMaterial.IsHeadset ? 1.6f : distance);
+                if (HeadsetUiMaterial.IsHeadset)
+                {
+                    MenuCanvas.transform.localScale = Vector3.one * HeadsetScale;
+                    HeadsetUiMaterial.Apply(MenuCanvas);
+                    MenuCanvas.transform.position = AboveGround(MenuCanvas.transform.position);
+                }
                 return;
             }
             // Fit the real mono frustum, rather than a reference resolution or a cached XR FOV.
@@ -232,6 +238,40 @@ namespace EyesOnTheLight.Flow
             panel.localScale = Vector3.one * scale;
             panel.SetPositionAndRotation(camera.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, distance)), head.rotation);
             MenuCanvas.worldCamera = camera;
+        }
+
+        // Headset: 1700 x 1020 units occupy about 1.6 x 1.0 metres at 1.6 metres.
+        private const float HeadsetScale = 0.00095f;
+        private bool following;
+
+        private Vector3 AboveGround(Vector3 position)
+        {
+            float ground = head.root.position.y;
+            if (shore != null && shore.walkArea != null && shore.walkArea.TryGround(position, out var sand))
+                ground = Mathf.Max(ground, sand.y);
+            float halfHeight = ((RectTransform)MenuCanvas.transform).rect.height * 0.5f * MenuCanvas.transform.lossyScale.y;
+            position.y = Mathf.Max(position.y, ground + halfHeight + 0.15f);
+            return position;
+        }
+
+        // The scene starts while the headset is still being picked up, so one early placement can leave
+        // the menu at desk height. Stay put while the player aims; glide back once it is well out of place.
+        private void FollowHeadset()
+        {
+            if (head == null || starting) return;
+            Transform panel = MenuCanvas.transform;
+            Vector3 position = panel.position;
+            Quaternion rotation = panel.rotation;
+            RefreshPlacement();
+            Vector3 targetPosition = panel.position;
+            Quaternion targetRotation = panel.rotation;
+            float distance = Vector3.Distance(position, targetPosition);
+            float angle = Vector3.Angle(position - head.position, targetPosition - head.position);
+            if (angle > 40f || Mathf.Abs(position.y - targetPosition.y) > 0.25f || (angle < 10f && distance > 0.6f)) following = true;
+            if (distance < 0.03f) following = false;
+            float blend = following ? 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime) : 0f;
+            panel.SetPositionAndRotation(Vector3.Lerp(position, targetPosition, blend),
+                Quaternion.Slerp(rotation, targetRotation, blend));
         }
 
         private void LateUpdate()
@@ -253,6 +293,7 @@ namespace EyesOnTheLight.Flow
                 settleTime += Time.unscaledDeltaTime;
                 RefreshPlacement();
             }
+            else if (DesktopMode.HeadsetAvailable() && !DesktopMode.IsActive) FollowHeadset();
             if (!starting && group != null)
             {
                 group.alpha = Mathf.MoveTowards(group.alpha, 1f, Time.unscaledDeltaTime / 0.65f);

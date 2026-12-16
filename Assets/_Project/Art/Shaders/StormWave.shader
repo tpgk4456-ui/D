@@ -2,11 +2,11 @@ Shader "EyesOnTheLight/StormWave"
 {
     Properties
     {
-        _DeepColor ("Deep blue green", Color) = (0.012, 0.065, 0.085, 1)
-        _CrestColor ("Light through crests", Color) = (0.065, 0.28, 0.30, 1)
-        _FoamColor ("Whitecaps", Color) = (0.68, 0.82, 0.84, 1)
-        [Normal] _DetailNormalA ("Idyllic detail normal 01", 2D) = "bump" {}
-        [Normal] _DetailNormalB ("Idyllic detail normal 02", 2D) = "bump" {}
+        _DeepColor ("Deep blue green", Color) = (0.008, 0.023, 0.035, 1)
+        _CrestColor ("Light through crests", Color) = (0.025, 0.082, 0.095, 1)
+        _FoamColor ("Whitecaps", Color) = (0.65, 0.73, 0.74, 1)
+        [Normal] _DetailNormalA ("Legacy unused normal 01", 2D) = "bump" {}
+        [Normal] _DetailNormalB ("Legacy unused normal 02", 2D) = "bump" {}
         _DetailScale ("Detail tiling per metre", Float) = 0.17
         _DetailStrength ("Detail normal strength", Range(0, 1)) = 0.10
         _Smoothness ("Specular smoothness", Range(0, 1)) = 0.85
@@ -68,6 +68,7 @@ Shader "EyesOnTheLight/StormWave"
                 half4 seaSurface : TEXCOORD6;
                 half compression : TEXCOORD7;
                 half crestHeight : TEXCOORD8;
+                float foamX : TEXCOORD9; // metres along the wave times the authored pattern scale
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -107,125 +108,40 @@ Shader "EyesOnTheLight/StormWave"
                 output.seaSurface = half4(seaNormal, seaHeight);
                 output.compression = compression;
                 output.crestHeight = input.color.b;
+                output.foamX = input.positionOS.x * input.color.g;
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.sea = half3(output.positionWS.y - (height + TransformObjectToWorld(float3(0, 0, 0)).y),
                     attachment, ComputeFogFactor(output.positionCS.z));
                 return output;
             }
-            half FoamNoise(float2 p)
-            {
-                float2 cell = floor(p), f = frac(p);
-                f = f * f * (3.0 - 2.0 * f);
-                float4 h = frac(sin(float4(dot(cell, float2(127.1, 311.7)),
-                    dot(cell + float2(1, 0), float2(127.1, 311.7)),
-                    dot(cell + float2(0, 1), float2(127.1, 311.7)),
-                    dot(cell + 1, float2(127.1, 311.7)))) * 43758.5453);
-                return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y);
-            }
-            // The identical scrolling normal layers and lighting terms used by StormSea.
-            half2 SeaRipples(float2 uv, float time)
-            {
-                half3 a = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormalA, sampler_DetailNormalA,
-                    uv + time * float2(0.021, 0.014)), _DetailStrength);
-                half3 b = UnpackNormalScale(SAMPLE_TEXTURE2D(_DetailNormalB, sampler_DetailNormalB,
-                    uv * 1.73 + time * float2(-0.018, 0.026)), _DetailStrength);
-                return (a.xy + b.xy) * 0.5;
-            }
-            half3 WaterLighting(half3 albedo, half3 normal, half3 view, half foam, Light light)
-            {
-                half fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(normal, view)), 5.0);
-                half ndl = saturate(dot(normal, light.direction));
-                half3 halfDirection = SafeNormalize(light.direction + view);
-                half exponent = exp2(4.0 + _Smoothness * 7.0);
-                half specular = pow(saturate(dot(normal, halfDirection)), exponent) * (1.0 - foam * 0.8);
-                half3 sky = half3(0.08, 0.15, 0.22) + SampleSH(normal);
-                half3 color = albedo * (SampleSH(normal) + 0.10 + light.color * (0.2 + ndl * 0.8));
-                color += sky * fresnel * (1.0 - foam * 0.7);
-                color += light.color * specular * (0.25 + fresnel * 2.0);
-                return color;
-            }
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float time = StormSeaClock();
-                half3 seaNormal = normalize(input.seaSurface.xyz);
-                half seaHeight = input.seaSurface.w;
-                half contact = 1.0 - smoothstep(0.08, 0.65, abs(input.sea.x));
-                half3 geometricNormal = normalize(input.normalWS);
-                // Unfold vertical faces into the same world-scale ripple field, avoiding
-                // the stretched columns produced by projecting XZ onto a steep sheet.
-                float steep = 1.0 - abs(geometricNormal.y);
-                half2 seaDetail = SeaRipples(input.positionWS.xz * _DetailScale, time);
-                float2 faceUV = float2(dot(input.positionWS.xz, normalize(input.tangentWS.xz)), input.positionWS.y);
-                half2 faceDetail = SeaRipples(faceUV * _DetailScale, time);
-                half2 detail = lerp(seaDetail, faceDetail, steep * steep * (1.0 - contact));
-                half3 seaTangent = normalize(half3(seaNormal.y, -seaNormal.x, 0));
-                half3 seaDetailNormal = normalize(seaNormal + seaTangent * detail.x
-                    + cross(seaTangent, seaNormal) * detail.y);
-                half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
-                half3 normal = normalize(lerp(input.normalWS, seaNormal, contact));
-                normal *= dot(normal, view) < 0 ? -1 : 1;
-                half3 tangent = normalize(lerp(input.tangentWS, seaTangent, contact));
-                normal = normalize(normal + tangent * detail.x + cross(tangent, normal) * detail.y);
-
-                half crest = smoothstep(-0.4, 1.4, seaHeight);
-                half thin = input.water.y * (1.0 - contact);
-                half3 albedo = lerp(_DeepColor.rgb, _CrestColor.rgb, crest);
-                Light light = GetMainLight();
-                // Use the sea's exact lighting equation and world-scale ripple field.
-                // A lifted sheet retains the surrounding water's reflection normal while
-                // its bend introduces the curl's moving glossy highlights.
-                float3 seaPoint = input.positionWS - float3(0, input.sea.x, 0);
-                half3 seaView = GetWorldSpaceNormalizeViewDir(seaPoint);
-                half3 reflectionBase = normalize(lerp(half3(0, 1, 0), seaNormal, .07)
-                    + normal * .025 * (1.0 - contact));
-                half3 reflectionNormal = normalize(reflectionBase + seaTangent * detail.x
-                    + cross(seaTangent, reflectionBase) * detail.y);
-                half3 color = WaterLighting(albedo, reflectionNormal, seaView, 0, light);
-                // Keep the curved sheet in the sea's exposure range, retaining ripple
-                // contrast rather than clamping every shaded pixel to a white floor.
-                color *= lerp(1.075, 1.0, contact);
-                // The curl's true normal supplies the same tight directional highlight
-                // as StormSea, in addition to the surrounding water's sky reflection.
-                half faceFresnel = .04 + .96 * pow(1.0 - saturate(dot(normal, view)), 5.0);
-                half faceSpecular = pow(saturate(dot(normal, SafeNormalize(light.direction + view))),
-                    exp2(4.0 + _Smoothness * 7.0));
-                color += light.color * faceSpecular * (.25 + faceFresnel * 2.0) * (1.0 - contact);
-                half upper = smoothstep(.45, .95, input.water.y) * (1.0 - contact);
-                color *= lerp(half3(1, 1, 1), half3(.82, 1.04, .95), .5 * (1.0 - contact));
-                // Only the very thin returning lip transmits a little storm teal light.
-                half transmission = upper * .025 * pow(1.0 - abs(dot(normal, view)), 2.0);
-                color += half3(.025, .13, .12) * transmission;
-
-                // Profile UV: crest at 24/96, returning tip at 48/96. The old broad
-                // vertex foam channel also covered the outer roll; do not use it as a mask.
-                half grain = FoamNoise(float2(input.uv.x * 620, input.uv.y * 420) + time * float2(-.25, .18));
-                half broken = smoothstep(.32, .58, grain);
-                float crestWidth = max(.0045, fwidth(input.uv.y));
-                float tipWidth = max(.0065, fwidth(input.uv.y));
-                half ridgeEdge = 1.0 - smoothstep(crestWidth * .3, crestWidth, abs(input.uv.y - .25));
-                half tipEdge = 1.0 - smoothstep(tipWidth * .3, tipWidth, abs(input.uv.y - .5));
-                // The ridge UV also crosses the tapered shoulders. Foam there formed
-                // the diagonal dashed "seam"; require a high, upward crest instead.
-                half ridge = ridgeEdge * smoothstep(.94, .985, input.crestHeight)
-                    * smoothstep(.90, .98, geometricNormal.y);
-                half lip = tipEdge * smoothstep(.70, .95, input.water.y)
-                    * smoothstep(.35, .65, input.crestHeight);
-                half lipFoam = (ridge + lip * .6) * broken * input.water.x * _FoamAmount;
-                half shoreNoise = FoamNoise(input.positionWS.xz * 1.6 + time * float2(-.14, .1));
-                half waterline = (1.0 - smoothstep(.04, .22, abs(input.sea.x))) * input.sea.y
-                    * smoothstep(.64, .84, FoamNoise(input.positionWS.xz * 15 + time * .15)) * .28;
-                half seaFoam = smoothstep(.16, .37, input.compression + (1.0 - saturate(seaNormal.y)) * .7)
-                    * smoothstep(.25, 1.1, seaHeight) * smoothstep(.25, .68, shoreNoise);
-                half foam = saturate(lipFoam + waterline);
-                // Sea whitecaps are inherited only at the join, never across the back slope.
-                half3 join = WaterLighting(lerp(albedo, _FoamColor.rgb, seaFoam), seaDetailNormal, seaView, seaFoam, light);
-                color = lerp(color, join, contact);
-                if (input.uv.y < 0) foam = 1; // Existing spray mesh, unchanged.
-                half3 foamLit = lerp(_FoamColor.rgb, half3(1, 1, 1), .35) * (SampleSH(seaNormal) + .1 + light.color * .85);
-                color = lerp(color, max(color, foamLit), foam);
-                return half4(MixFog(color, input.sea.z), 1);
+                half3 normal=normalize(input.normalWS);
+                half3 view=GetWorldSpaceNormalizeViewDir(input.positionWS);
+                // Lifted above the near-black sea so that the hazard reads without lightning.
+                half3 body=lerp(_DeepColor.rgb*1.5,_CrestColor.rgb*1.7,input.crestHeight);
+                // Foam and flow lines are drawn per pixel from metres along the wave (q) and the profile
+                // coordinate t: crest 0.29, lip tip 0.47, roof 0.65, foot 1. Mirrors build_08c_waves_v3.py.
+                float q=input.foamX, t=input.uv.y;
+                float scallop=abs(sin(q*3.1+0.6*sin(q*1.3))), small=abs(sin(q*7.3+1.0+0.5*sin(q*2.1)));
+                float finger=pow(1.0-scallop,1.6)*(0.55+0.45*sin(q*1.7+0.4)), smallFinger=(1.0-small)*(1.0-small);
+                float w=max(fwidth(t),0.0015);
+                half cap=smoothstep(-w,w,t-(0.235-0.035*scallop-0.012*small))
+                    *smoothstep(-w,w,(0.345+0.10*finger+0.035*smallFinger)-t);
+                half lipEdge=smoothstep(-w,w,t-(0.452-0.022*(1.0-scallop)))*smoothstep(-w,w,0.50-t);
+                float above=input.sea.x, aw=max(fwidth(above),0.01);
+                half foot=1.0-smoothstep(-aw,aw,above-(0.07+0.05*sin(q*5.0+sin(q*2.0)+StormSeaClock()*1.5)));
+                half foam=max(max(cap,lipEdge),foot)*_FoamAmount;
+                half stripe=smoothstep(0.80,0.93,cos(q*9.0+1.2*sin(q*2.2)+t*2.0))*smoothstep(0.30,0.36,t)*(1.0-smoothstep(0.93,0.99,t));
+                body=lerp(body,_CrestColor.rgb*2.6,stripe*0.6);
+                Light light=GetMainLight();
+                half shapeLight=0.62+0.38*saturate(dot(normal,normalize(half3(-0.3,0.8,-0.5))));
+                half3 color=body*(0.7+light.color*0.35)*shapeLight;
+                color+=light.color*pow(1.0-abs(dot(normal,view)),4.0)*0.035;
+                color=lerp(color,_FoamColor.rgb*(0.78+light.color*0.22)*shapeLight,foam);
+                return half4(MixFog(color,input.sea.z),1);
             }
             ENDHLSL
         }

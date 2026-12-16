@@ -9,7 +9,9 @@ namespace EyesOnTheLight.Flow
     {
         private void Awake()
         {
-            if (Application.isEditor) return;
+            // With a real headset (Quest Link) the simulator would remove it from the Input System and
+            // feed fake head and controller poses, so it must never be enabled alongside one.
+            if (Application.isEditor && !DesktopMode.HeadsetAvailable()) return;
             gameObject.SetActive(false);
             Destroy(gameObject);
         }

@@ -45,6 +45,12 @@ namespace EyesOnTheLight.Shore
             providerEnabled = new bool[providers.Length];
             for (int i = 0; i < providers.Length; i++) providerEnabled[i] = providers[i].enabled;
             SetLocomotion(false);
+            if (Application.isPlaying && !DesktopMode.IsActive && DesktopMode.HeadsetAvailable())
+            {
+                var walking = GetComponent<ShoreSwingWalk>();
+                if (walking == null) walking = gameObject.AddComponent<ShoreSwingWalk>();
+                walking.shore = this;
+            }
         }
 
         public bool BeginPreparation()
@@ -124,6 +130,13 @@ namespace EyesOnTheLight.Shore
             }
         }
 
+        public void RecordSwingWalk(float distance)
+        {
+            if (!CanExplore) return;
+            movedDistance += distance;
+            while (movedDistance >= 1f) { moves++; movedDistance -= 1f; }
+        }
+
         public void Teleported(TeleportingEventArgs args) { if (CanExplore) moves++; }
 
         private void LateUpdate()
@@ -149,7 +162,12 @@ namespace EyesOnTheLight.Shore
         {
             if (providers == null) return;
             for (int i = 0; i < providers.Length; i++)
-                if (providers[i] != null) providers[i].enabled = active && providerEnabled[i];
+                if (providers[i] != null)
+                {
+                    bool swingOwnsWalking = Application.isPlaying && !DesktopMode.IsActive && DesktopMode.HeadsetAvailable()
+                        && providers[i] is UnityEngine.XR.Interaction.Toolkit.Locomotion.Movement.ContinuousMoveProvider;
+                    providers[i].enabled = active && providerEnabled[i] && !swingOwnsWalking;
+                }
         }
 
         public void WalkDesktop(Vector2 input, float dt)
@@ -223,7 +241,8 @@ namespace EyesOnTheLight.Shore
         {
             if (!CanExplore || State.RopeDone) return false;
             if (State.OarsDone) return true;
-            Story.BarkOnce("S0_14");
+            if (!Story.Barks.State.HasSeen("S0_14")) Story.BarkOnce("S0_14");
+            else Story.Bark("S0_14");
             return false;
         }
 

@@ -22,6 +22,11 @@ namespace EyesOnTheLight.Obstacles
         public bool IsComplete => Phase == ObstaclePhase.Completed;
         public bool IsResolved { get; private set; }
         public bool WasHit { get; private set; }
+        public float WarningRemaining => Phase == ObstaclePhase.Telegraph
+            ? Mathf.Max(0f, telegraphDuration - (float)telegraphElapsed) : 0f;
+        public float StrikeFlash => Type == ObstacleType.Lightning && Phase == ObstaclePhase.Active
+            ? Mathf.Max(0f, 1f - ActiveElapsed / 0.2f) : 0f;
+        public virtual float ForwardFarEdge(Vector3 routeForward) => Vector3.Dot(transform.position, routeForward) + 1f;
         protected float ActiveElapsed { get; private set; }
         protected float Clock { get; private set; }
         protected float ActiveStartedAt { get; private set; }
@@ -39,7 +44,7 @@ namespace EyesOnTheLight.Obstacles
             Context = ctx;
             Poses.Add(ctx.Capture(0f, 0f, 1f));
             Phase = ObstaclePhase.Telegraph;
-            if (activeVisual != null) activeVisual.SetActive(false);
+            if (activeVisual != null && activeVisual != visualCue) activeVisual.SetActive(false);
             if (visualCue != null) visualCue.SetActive(true);
             if (telegraphAudio != null)
             {
@@ -90,7 +95,7 @@ namespace EyesOnTheLight.Obstacles
             if (Type == ObstacleType.Lightning) GameAudio.Play("thunder_crack", transform.position);
             else if (Type == ObstacleType.SideWave || Type == ObstacleType.WaveWall)
                 GameAudio.Play("splash_big", transform.position);
-            if (visualCue != null) visualCue.SetActive(false);
+            if (visualCue != null && visualCue != activeVisual) visualCue.SetActive(false);
             if (activeVisual != null) activeVisual.SetActive(true);
             OnActivated();
         }

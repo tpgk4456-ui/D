@@ -101,6 +101,7 @@ namespace EyesOnTheLight.Shore
                     // The walkable sand itself, the player's own rig, and colliders the capsule already
                     // overlaps at the start (distance 0, point zero) must not block walking.
                     if (hit.collider == sand || hit.collider.transform.IsChildOf(origin)) continue;
+                    if (hit.collider.GetComponentInParent<ShoreKnot>() != null) continue;
                     if (hit.distance <= 0f && hit.point == Vector3.zero) continue;
                     var item = hit.collider.GetComponentInParent<ShoreItem>();
                     if (item != null && item.IsHeld) continue;

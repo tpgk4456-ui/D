@@ -76,65 +76,62 @@ namespace EyesOnTheLight.Tests
             Assert.That(sections.All(section => section != null && section.pattern != null), Is.True);
         }
 
-        [Test]
-        public void HugeForwardStepsCannotSkipRequiredEncountersOrCancelThemAtBoundaries()
+        [TestCase(1.2f)]
+        [TestCase(4.2f)]
+        [TestCase(4.5f)]
+        public void CompleteWalkRunsEachAuthoredEncounterOnceBeforeArrival(float speed)
         {
             light.transform.position = new Vector3(0f, 1.7f, 110f);
             spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
-            spawner.Play();
-            var resolved = new HashSet<ObstacleType>();
-            for (int step = 0; step < 250 && spawner.CurrentSectionIndex < 4; step++)
+            var arm = root.AddComponent<ArmSwingLocomotion>(); arm.head = player.head;
+            typeof(ArmSwingLocomotion).GetProperty("CurrentSpeed").SetValue(arm, speed);
+            int warnings = 0, passed = 0;
+            System.Action<ObstacleBase, ObstacleSide> warn = (o, side) => { if (o.Context == player) warnings++; };
+            System.Action<ObstacleBase> pass = o => { if (o.Context == player) passed++; };
+            ObstacleEvents.OnWarning += warn; ObstacleEvents.OnPassed += pass;
+            try
             {
-                root.transform.position = Vector3.forward * 108f;
-                spawner.Step(0.02f);
-                Assert.That(spawner.CurrentSectionIndex, Is.LessThan(4), "Arrival must wait for WaveWall resolution");
-                foreach (ObstacleBase obstacle in spawner.ActiveObstacles.ToArray())
+                spawner.Play();
+                for (int frame = 0; frame < 20000 && spawner.IsPlaying; frame++)
                 {
-                    Assert.That(obstacle.Context, Is.SameAs(player));
-                    if (obstacle.Type == ObstacleType.FloatingDebris)
-                        root.transform.position = obstacle.transform.position + Vector3.forward * 2f;
-                    obstacle.Step(10f);
-                    if (obstacle.IsComplete && obstacle.IsResolved) resolved.Add(obstacle.Type);
+                    root.transform.position += Vector3.forward * speed * .01f;
+                    player.head.localPosition = Vector3.up * 1.2f;
+                    if (spawner.ActiveObstacles.Any(o => o is FloatingDebris)) player.head.localPosition += Vector3.right * 2.5f;
+                    spawner.Step(.01f);
+                    foreach (var obstacle in spawner.ActiveObstacles.ToArray()) obstacle.Step(.01f);
                 }
-                spawner.Step(0f);
-                if (spawner.RequiredEncountersComplete)
-                {
-                    root.transform.position = Vector3.forward * 108f;
-                    spawner.Step(0f);
-                }
+                Assert.That(warnings, Is.EqualTo(8)); Assert.That(passed, Is.EqualTo(8));
+                Assert.That(spawner.RequiredEncountersComplete, Is.True);
+                Assert.That(spawner.IsPlaying, Is.False);
+                Assert.That(spawner.CurrentSectionIndex, Is.EqualTo(5));
+                Assert.That(root.transform.position.z, Is.GreaterThanOrEqualTo(110f));
             }
-            Assert.That(resolved, Is.EquivalentTo(System.Enum.GetValues(typeof(ObstacleType))));
-            Assert.That(spawner.RequiredEncountersComplete, Is.True);
-            Assert.That(spawner.CurrentSectionIndex, Is.EqualTo(4));
+            finally { ObstacleEvents.OnWarning -= warn; ObstacleEvents.OnPassed -= pass; }
         }
 
         [Test]
-        public void RequiredTelegraphHoldsForwardButAllowsLateralAndBackwardMovementAndPause()
+        public void RequiredTelegraphAllowsRunningPastFarEdgeAndOnlyCapsFourMetresBeyondIt()
         {
             sections[0].pattern.entries.Clear();
-            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0f, type = ObstacleType.WaveWall, required = true });
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0f, type = ObstacleType.Lightning, required = true });
             spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
-            spawner.Play();
-            spawner.Step(0f);
-            ObstacleBase wall = spawner.ActiveObstacles.Single();
-            root.transform.position = new Vector3(2f, 0f, 3f);
-            spawner.Step(0.1f);
-            Assert.That(root.transform.position, Is.EqualTo(new Vector3(2f, 0f, 0f)));
-            root.transform.position += Vector3.back;
-            spawner.Step(0f);
-            Assert.That(root.transform.position.z, Is.EqualTo(-1f), "Rescue/backtracking stays possible");
+            spawner.Play(); spawner.Step(0f);
+            ObstacleBase lightning = spawner.ActiveObstacles.Single();
+            root.transform.position = new Vector3(2f, 0f, 3f); spawner.Step(.1f);
+            Assert.That(root.transform.position, Is.EqualTo(new Vector3(2f, 0f, 3f)));
+            root.transform.position = new Vector3(2f, 0f, 30f); spawner.Step(.1f);
+            Assert.That(root.transform.position.z, Is.EqualTo(6.2f).Within(.001f));
+            Assert.That(root.transform.position.x, Is.EqualTo(2f));
+            root.transform.position = Vector3.back; spawner.Step(0f);
+            Assert.That(root.transform.position.z, Is.EqualTo(-1f));
             spawner.Paused = player.gauge.Paused = true;
-            float elapsed = spawner.SectionElapsed;
-            spawner.Step(10f);
-            wall.Step(10f);
+            float elapsed = spawner.SectionElapsed; spawner.Step(10f); lightning.Step(10f);
             Assert.That(spawner.SectionElapsed, Is.EqualTo(elapsed));
-            Assert.That(wall.Phase, Is.EqualTo(ObstaclePhase.Telegraph));
+            Assert.That(lightning.Phase, Is.EqualTo(ObstaclePhase.Telegraph));
             spawner.Paused = player.gauge.Paused = false;
-            wall.Step(5f);
-            spawner.Step(0f);
-            root.transform.position += Vector3.forward;
-            spawner.Step(0f);
-            Assert.That(root.transform.position.z, Is.Zero, "Forward travel resumes after resolution");
+            lightning.Step(5f); spawner.Step(0f);
+            root.transform.position = Vector3.forward * 10f; spawner.Step(0f);
+            Assert.That(root.transform.position.z, Is.EqualTo(10f));
         }
 
         [Test]
@@ -147,31 +144,26 @@ namespace EyesOnTheLight.Tests
             first.Cancel();
             spawner.Step(0f);
             Assert.That(spawner.ActiveObstacles, Is.Empty);
-            spawner.Step(0.61f);
+            spawner.Step(0.81f);
             Assert.That(spawner.ActiveObstacles.Single(), Is.Not.SameAs(first));
             Assert.That(spawner.RequiredEncountersComplete, Is.False);
             Assert.That(spawner.CurrentSectionIndex, Is.Zero);
         }
 
         [Test]
-        public void SpawnerTraversesAllSectionsInOrderAndFinishesOnceAtTwoHundredFortySeconds()
+        public void TimedFallbackTraversesAllSectionsAndFinishesOnceAtNominalDuration()
         {
-            var changed = new List<string>();
-            int finished = 0;
+            var changed = new List<string>(); int finished = 0;
             spawner.OnSectionChanged += section => changed.Add(section.sectionName);
             spawner.OnAllSectionsFinished += () => finished++;
-            spawner.Play();
-            Assert.That(spawner.CurrentSection, Is.SameAs(sections[0]));
-            spawner.Step(239f);
-            Assert.That(spawner.IsPlaying, Is.True);
+            float total = sections.Sum(section => section.duration);
+            spawner.Play(); spawner.Step(total - .1f);
             Assert.That(spawner.CurrentSection, Is.SameAs(sections[4]));
-            spawner.Step(5f);
-            spawner.Step(5f);
+            spawner.Step(.2f); spawner.Step(5f);
             Assert.That(changed, Is.EqualTo(new[] { "Practice", "DebrisField", "Storm", "WaveWall", "Arrival" }));
             Assert.That(finished, Is.EqualTo(1));
-            Assert.That(RunStats.Current.Time, Is.EqualTo(240f));
-            Assert.That(spawner.IsPlaying, Is.False);
-            Assert.That(spawner.ActiveObstacles, Is.Empty);
+            Assert.That(RunStats.Current.Time, Is.EqualTo(total).Within(.00001f));
+            Assert.That(spawner.IsPlaying, Is.False); Assert.That(spawner.ActiveObstacles, Is.Empty);
             Assert.That(root.GetComponentsInChildren<HandDeflector>(), Is.Empty);
         }
 
@@ -193,26 +185,20 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void SpawnerSortsEntriesSpawnsAtDueTimesAndCancelsAtSectionBoundary()
+        public void TimedFallbackSortsEntriesAndWaitsForBarrelResolutionAndRecovery()
         {
-            sections[0].duration = 1f;
-            sections[0].pattern.entries.Clear();
-            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0.6f, type = ObstacleType.FloatingDebris });
-            sections[0].pattern.entries.Add(new ObstacleEntry { time = 0.2f, type = ObstacleType.FloatingDebris });
-            spawner.Play();
-            spawner.Step(0.19f);
-            Assert.That(spawner.ActiveObstacles.Count, Is.Zero);
-            spawner.Step(0.02f);
-            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
-            spawner.Step(0.4f);
-            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1), "Even floating debris observes the recovery gap");
-            spawner.Step(0.21f);
-            Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(2));
-            ObstacleBase previous = spawner.ActiveObstacles[0];
-            spawner.Step(0.2f);
-            Assert.That(spawner.CurrentSection, Is.SameAs(sections[1]));
-            Assert.That(previous == null, Is.True);
-            Assert.That(RunStats.Current.DodgesPerType[ObstacleType.FloatingDebris], Is.Zero);
+            sections[0].duration = 5f; sections[0].pattern.entries.Clear();
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = .6f, type = ObstacleType.FloatingDebris });
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = .2f, type = ObstacleType.FloatingDebris });
+            spawner.Play(); spawner.Step(.19f); Assert.That(spawner.ActiveObstacles, Is.Empty);
+            spawner.Step(.02f); ObstacleBase first = spawner.ActiveObstacles.Single();
+            spawner.Step(1f); Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
+            player.head.position = first.transform.position + Vector3.forward * 2f;
+            first.Step(0f); spawner.Step(0f); spawner.Step(.79f); Assert.That(spawner.ActiveObstacles, Is.Empty);
+            spawner.Step(.02f); Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
+            var next = spawner.ActiveObstacles.Single(); spawner.Step(5f);
+            Assert.That(next == null, Is.True);
+            Assert.That(RunStats.Current.DodgesPerType[ObstacleType.FloatingDebris], Is.EqualTo(1));
         }
 
         [Test]
@@ -225,9 +211,9 @@ namespace EyesOnTheLight.Tests
             Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
             spawner.Step(0.1f);
             Assert.That(spawner.ActiveObstacles.Count, Is.EqualTo(1));
-            spawner.ActiveObstacles[0].Step(3f);
+            spawner.ActiveObstacles[0].Step(5f);
             spawner.Step(0f);
-            spawner.Step(0.59f);
+            spawner.Step(0.79f);
             Assert.That(spawner.ActiveObstacles, Is.Empty);
             spawner.Step(0.02f);
             Assert.That(spawner.ActiveObstacles.Single().Type, Is.EqualTo(ObstacleType.Lightning));
@@ -237,7 +223,7 @@ namespace EyesOnTheLight.Tests
         public void CompletedObstaclesAreCleanedOnNextSpawnerStep()
         {
             spawner.Play();
-            spawner.Step(5f);
+            spawner.Step(0f);
             ObstacleBase obstacle = spawner.ActiveObstacles[0];
             player.head.position = obstacle.transform.position + Vector3.forward * 2f;
             obstacle.Step(0f);
@@ -245,6 +231,30 @@ namespace EyesOnTheLight.Tests
             Assert.That(spawner.ActiveObstacles, Is.Empty);
             Assert.That(obstacle == null, Is.True);
             Assert.That(RunStats.Current.DodgesPerType[ObstacleType.FloatingDebris], Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ProgressRunNeverSpawnsFromClockOrWhileSinkingOrRescuing()
+        {
+            sections[0].pattern.entries.Clear();
+            sections[0].pattern.entries.Add(new ObstacleEntry { time = sections[0].duration * .5f,
+                type = ObstacleType.Lightning, required = true });
+            spawner.ConfigureWalkProgress(player.head.position, light.transform.position);
+            spawner.Play(); spawner.Step(100f);
+            Assert.That(spawner.ActiveObstacles, Is.Empty, "Standing still cannot start a distance encounter by elapsed time");
+            var sink = root.AddComponent<SinkRescueController>(); player.sinkController = sink;
+            sink.gauge = player.gauge;
+            sink.InvokeLifecycle("OnEnable"); // EditMode does not subscribe the gauge through Unity's lifecycle.
+            player.gauge.SetSpring(0f); Assert.That(sink.IsSinking, Is.True);
+            root.transform.position = Vector3.forward * 3f; spawner.Step(10f);
+            Assert.That(spawner.ActiveObstacles, Is.Empty);
+            var field = typeof(SinkRescueController).GetField("model", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var model = (SinkRescueModel)field.GetValue(sink); model.Tick(.1f, true);
+            Assert.That(sink.State, Is.EqualTo(SinkRescueState.Rescuing)); spawner.Step(10f);
+            Assert.That(spawner.ActiveObstacles, Is.Empty);
+            model.Tick(2f, true); spawner.Step(0f);
+            Assert.That(spawner.ActiveObstacles.Single().Type, Is.EqualTo(ObstacleType.Lightning));
+            sink.InvokeLifecycle("OnDisable");
         }
 
         [Test]

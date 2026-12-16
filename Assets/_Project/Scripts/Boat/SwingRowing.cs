@@ -18,6 +18,8 @@ namespace EyesOnTheLight.Boat
         public float HitKick { get; private set; }
         public const float StrokeRefractorySeconds = 0.35f;
         private readonly SwingRowingModel swing = new SwingRowingModel();
+        private readonly RowingCycleModel cycles = new RowingCycleModel();
+        private Vector3 previousLeftPose, previousRightPose;
         private float previousLeft, previousRight, strokeCooldown;
         private bool sampledLeft, sampledRight, swingAboveThreshold;
         private int keyboardFrame = -1;
@@ -40,13 +42,22 @@ namespace EyesOnTheLight.Boat
             }
             else
             {
-                bool leftTracked = IsTracked(XRNode.LeftHand, leftHand);
-                bool rightTracked = IsTracked(XRNode.RightHand, rightHand);
-                float left = Velocity(leftHand, dt, leftTracked, ref previousLeft, ref sampledLeft);
-                float right = Velocity(rightHand, dt, rightTracked, ref previousRight, ref sampledRight);
-                bool above = swing.Tick(dt, left, right, leftTracked, rightTracked) > 0.5f;
-                stroke = above && !swingAboveThreshold && strokeCooldown <= 0f;
-                swingAboveThreshold = above;
+                bool leftTracked = TrackedHandMotion.IsTracked(XRNode.LeftHand, leftHand);
+                bool rightTracked = TrackedHandMotion.IsTracked(XRNode.RightHand, rightHand);
+                if (Application.isPlaying && !DesktopMode.IsActive && DesktopMode.HeadsetAvailable())
+                {
+                    Vector3 a = TrackedHandMotion.Velocity(leftHand, trackingSpace, dt, leftTracked, ref previousLeftPose, ref sampledLeft);
+                    Vector3 b = TrackedHandMotion.Velocity(rightHand, trackingSpace, dt, rightTracked, ref previousRightPose, ref sampledRight);
+                    stroke = cycles.Tick(dt, a.y, a.z, b.y, b.z, leftTracked, rightTracked);
+                }
+                else
+                {
+                    float left = Velocity(leftHand, dt, leftTracked, ref previousLeft, ref sampledLeft);
+                    float right = Velocity(rightHand, dt, rightTracked, ref previousRight, ref sampledRight);
+                    bool above = swing.Tick(dt, left, right, leftTracked, rightTracked) > 0.5f;
+                    stroke = above && !swingAboveThreshold && strokeCooldown <= 0f;
+                    swingAboveThreshold = above;
+                }
             }
             if (!stroke) return;
             strokeCooldown = StrokeRefractorySeconds;
@@ -69,14 +80,6 @@ namespace EyesOnTheLight.Boat
                 && capabilities.supportsImpulse && capabilities.numChannels > 0)
                 device.SendHapticImpulse(0u, strength, 0.06f);
         }
-        private static bool IsTracked(XRNode node, Transform hand)
-        {
-            if (hand == null || !hand.gameObject.activeInHierarchy) return false;
-            var device = InputDevices.GetDeviceAtXRNode(node);
-            return device.isValid && device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked
-                && device.TryGetFeatureValue(CommonUsages.trackingState, out InputTrackingState state)
-                && (state & InputTrackingState.Position) != 0;
-        }
         private float Velocity(Transform hand, float dt, bool tracked, ref float previous, ref bool sampled)
         {
             if (!tracked || trackingSpace == null) { sampled = false; return 0f; }
@@ -85,7 +88,7 @@ namespace EyesOnTheLight.Boat
             previous = current; sampled = true;
             return velocity;
         }
-        private void ResetSamples() { swing.Reset(); sampledLeft = sampledRight = swingAboveThreshold = false; }
+        private void ResetSamples() { cycles.Reset(); swing.Reset(); sampledLeft = sampledRight = swingAboveThreshold = false; }
         private void ResetInput()
         {
             Rhythm.ClearDrive(); HitKick = strokeCooldown = 0f;

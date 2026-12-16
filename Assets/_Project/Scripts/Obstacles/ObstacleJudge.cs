@@ -22,7 +22,10 @@ namespace EyesOnTheLight.Obstacles
         public const float DuckPadding = 0.02f;
         public const float StrikeBefore = 0.10f, StrikeAfter = 0.05f, StrikePadding = 0.12f;
         public const float NearMissClearance = 0.10f;
-        public const float MinimumTelegraph = 0.9f, MaximumTelegraph = 1.5f, MinimumGap = 0.6f;
+        public const float MinimumTelegraph = 0.9f, MaximumTelegraph = 4f, MinimumGap = 0.8f;
+
+        public static float PredictDistance(float forwardSpeed, float seconds, float minimumAhead = 0f) =>
+            Mathf.Max(minimumAhead, Mathf.Max(0f, forwardSpeed) * seconds);
 
         public static float PointSegmentDistance(Vector3 point, Vector3 a, Vector3 b)
         {
@@ -116,8 +119,10 @@ namespace EyesOnTheLight.Obstacles
             {
                 float dt = Mathf.Max(0f, Mathf.Min(exit, history[i + 1].time) - Mathf.Max(start, history[i].time));
                 if (dt <= 0f) continue;
-                bool duck = history[i].desktopDuck || history[i].head.y < bottom - DuckPadding;
-                result.clearance = Mathf.Max(result.clearance, bottom - DuckPadding - history[i].head.y);
+                // Local poses intentionally exclude the lift; wall clearance must include it.
+                float height = history[i].head.y + history[i].eyeHeightLift;
+                bool duck = history[i].desktopDuck || height < bottom - DuckPadding;
+                result.clearance = Mathf.Max(result.clearance, bottom - DuckPadding - height);
                 if (duck) run = 0f;
                 else { violation += dt; run += dt; result.longestViolation = Mathf.Max(result.longestViolation, run); }
             }
@@ -128,7 +133,7 @@ namespace EyesOnTheLight.Obstacles
             return result;
         }
 
-        public static WindowJudgment Lightning(PoseHistory history, float strike, Vector3 centre, float radius)
+        public static WindowJudgment Lightning(PoseHistory history, float strike, Vector3 centre, float radius, bool worldSpace = false)
         {
             float start = strike - StrikeBefore, end = strike + StrikeAfter, best = 0f;
             var result = new WindowJudgment { trackingLost = Lost(history, start, end) };
@@ -136,7 +141,7 @@ namespace EyesOnTheLight.Obstacles
             {
                 float next = i + 1 < history.Count ? history[i + 1].time : history[i].time;
                 if ((next <= start && history[i].time < start) || history[i].time > end) continue;
-                Vector3 delta = history[i].head - centre; delta.y = 0f;
+                Vector3 delta = (worldSpace ? history[i].worldHead : history[i].head) - centre; delta.y = 0f;
                 best = Mathf.Max(best, delta.magnitude);
             }
             result.clearance = best - Mathf.Max(0f, radius - StrikePadding);
@@ -148,6 +153,24 @@ namespace EyesOnTheLight.Obstacles
         {
             float travel = Vector3.Dot(end - start, normal);
             return Mathf.Abs(travel) > 0.00001f ? Mathf.Clamp01(Vector3.Dot(point - start, normal) / travel) : 0.5f;
+        }
+
+        // Segment versus a rectangle in hazard coordinates. Relative motion catches tunnelling
+        // by either the body or the wave, including a rotated route and a long desktop frame.
+        public static bool SweptRectangle(Vector2 from, Vector2 to, Vector2 halfSize, out float enter, out float exit)
+        {
+            enter = 0f; exit = 1f;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                float delta = to[axis] - from[axis];
+                if (Mathf.Abs(delta) < 0.000001f)
+                { if (Mathf.Abs(from[axis]) > halfSize[axis]) return false; continue; }
+                float a = (-halfSize[axis] - from[axis]) / delta;
+                float b = (halfSize[axis] - from[axis]) / delta;
+                enter = Mathf.Max(enter, Mathf.Min(a, b)); exit = Mathf.Min(exit, Mathf.Max(a, b));
+                if (enter > exit) return false;
+            }
+            return true;
         }
     }
 }

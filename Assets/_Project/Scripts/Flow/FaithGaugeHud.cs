@@ -320,9 +320,16 @@ namespace EyesOnTheLight.Flow
             percent.text = Mathf.RoundToInt(target * 100f) + "%";
         }
 
+        private readonly HeadsetPanelAnchor headsetAnchor = new HeadsetPanelAnchor();
         private void FollowHead(float dt, bool snap)
         {
             if (desktop || head == null || canvas == null) return;
+            if (HeadsetUiMaterial.IsHeadset)
+            {
+                canvas.transform.localScale = Vector3.one * (0.00175f * EyesOnTheLight.Story.StoryPanel.HeadsetFactor);
+                headsetAnchor.Place(canvas.transform, head, 2.2f * EyesOnTheLight.Story.StoryPanel.HeadsetFactor, 11f, dt, snap || !positioned);
+                HeadsetUiMaterial.Apply(canvas); positioned = true; return;
+            }
             Vector3 direction = (head.forward * Mathf.Cos(11f * Mathf.Deg2Rad)
                 + head.up * Mathf.Sin(11f * Mathf.Deg2Rad)).normalized;
             Vector3 desired = head.position + direction * 2.2f;

@@ -13,6 +13,7 @@ namespace EyesOnTheLight.Flow
         [SerializeField] private Canvas canvas;
         [SerializeField] private Text label;
         private bool placed;
+        private readonly HeadsetPanelAnchor headsetAnchor = new HeadsetPanelAnchor();
         private float remaining;
         private string localizedKey;
 
@@ -44,6 +45,7 @@ namespace EyesOnTheLight.Flow
             if (canvas == null) Configure(head != null ? head : Camera.main != null ? Camera.main.transform : null);
             label.text = text ?? string.Empty;
             remaining = Mathf.Max(0f, duration);
+            if (HeadsetUiMaterial.IsHeadset) { placed = false; Follow(0f); }
         }
         public void ShowKey(string key, float duration = 0f)
         {
@@ -51,7 +53,7 @@ namespace EyesOnTheLight.Flow
             localizedKey = key;
         }
 
-        public void Clear() { localizedKey = null; if (label != null) label.text = string.Empty; remaining = 0f; }
+        public void Clear() { localizedKey = null; if (label != null) label.text = string.Empty; remaining = 0f; if (HeadsetUiMaterial.IsHeadset && canvas != null) canvas.gameObject.SetActive(false); }
 
         private void LateUpdate()
         {
@@ -65,6 +67,19 @@ namespace EyesOnTheLight.Flow
         {
             if (head == null && Camera.main != null) head = Camera.main.transform;
             if (head == null || canvas == null) return;
+            if (HeadsetUiMaterial.IsHeadset)
+            {
+                bool visible = !string.IsNullOrEmpty(CurrentText);
+                bool snap = !placed || !canvas.gameObject.activeSelf;
+                canvas.gameObject.SetActive(visible);
+                if (!visible) { placed = false; return; }
+                float factor = EyesOnTheLight.Story.StoryPanel.HeadsetFactor;
+                canvas.transform.localScale = Vector3.one * (0.002f * factor);
+                headsetAnchor.Place(canvas.transform, head, Mathf.Sqrt(distance * distance + verticalOffset * verticalOffset) * factor,
+                    Mathf.Atan2(verticalOffset, distance) * Mathf.Rad2Deg, dt, snap);
+                canvas.worldCamera = head.GetComponent<Camera>();
+                HeadsetUiMaterial.Apply(canvas); placed = true; return;
+            }
             Quaternion target = head.rotation;
             Quaternion rotation = placed
                 ? Quaternion.Slerp(canvas.transform.rotation, target, 1f - Mathf.Exp(-followSpeed * Mathf.Max(0f, dt)))

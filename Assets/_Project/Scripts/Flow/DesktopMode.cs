@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using EyesOnTheLight.Boat;
 using EyesOnTheLight.Obstacles;
 using EyesOnTheLight.Shore;
@@ -42,6 +43,17 @@ namespace EyesOnTheLight.Flow
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Attach(scene);
 
+        // isDeviceActive only turns true once the headset session is running, seconds after the first
+        // scene loads (Quest Link). The display subsystem already exists by then when XR start-up
+        // found a headset, and does not exist when start-up failed or is switched off.
+        public static bool HeadsetAvailable()
+        {
+            if (XRSettings.isDeviceActive) return true;
+            var displays = new List<XRDisplaySubsystem>();
+            SubsystemManager.GetSubsystems(displays);
+            return displays.Count > 0;
+        }
+
         public static bool ShouldUseDesktop(bool deviceActive, string[] args)
         {
             if (args != null)
@@ -56,8 +68,18 @@ namespace EyesOnTheLight.Flow
         {
             if (!scene.IsValid() || !scene.isLoaded) return;
             IsActive = (DebugSceneControls.Available && ForceDesktopForTests)
-                || ShouldUseDesktop(XRSettings.isDeviceActive, Environment.GetCommandLineArgs());
-            if (!IsActive) return;
+                || ShouldUseDesktop(HeadsetAvailable(), Environment.GetCommandLineArgs());
+            if (!IsActive)
+            {
+                if (HeadsetAvailable())
+                    foreach (GameObject root in scene.GetRootGameObjects())
+                    {
+                        XROrigin origin = root.GetComponentInChildren<XROrigin>(true);
+                        if (origin != null && origin.GetComponent<HeadsetEyeHeight>() == null)
+                            origin.gameObject.AddComponent<HeadsetEyeHeight>();
+                    }
+                return;
+            }
             foreach (GameObject root in scene.GetRootGameObjects())
             {
                 // The XRI simulator would fight the desktop rig for the head pose.

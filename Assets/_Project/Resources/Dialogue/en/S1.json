@@ -146,7 +146,7 @@
   "hints": [
     {
       "id": "T1",
-      "text": "Swing both controllers forward and back to row.",
+      "text": "Swing both controllers forward and back or up and down to row.",
       "desktop": "Tap R when the rings meet.",
       "icon": "body"
     },

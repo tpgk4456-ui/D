@@ -117,9 +117,9 @@ namespace EyesOnTheLight.Tests
 
         [TestCase(ObstacleType.FloatingDebris, 0f)]
         [TestCase(ObstacleType.FlyingDebris, 1.5f)]
-        [TestCase(ObstacleType.SideWave, 1.2f)]
-        [TestCase(ObstacleType.Lightning, 1.5f)]
-        [TestCase(ObstacleType.WaveWall, 1.5f)]
+        [TestCase(ObstacleType.SideWave, 2.5f)]
+        [TestCase(ObstacleType.Lightning, 2.5f)]
+        [TestCase(ObstacleType.WaveWall, 2.5f)]
         public void FactoryCreatesEachPrimitiveObstacleWithDesignWarning(ObstacleType type, float warning)
         {
             ObstacleBase obstacle = Spawn<ObstacleBase>(type);
@@ -225,11 +225,12 @@ namespace EyesOnTheLight.Tests
         public void SideWaveUsesFilteredPoseAcrossCrossingWindow(ObstacleSide side, float lean)
         {
             var wave = Spawn<SideWave>(ObstacleType.SideWave, side);
-            Advance(wave, 1.2f);
+            player.originRoot.position = wave.LaneCentre;
+            Advance(wave, 2.5f);
             wave.OnHeadHit(null);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f));
             player.head.localPosition += Vector3.right * lean;
-            Advance(wave, 0.51f);
+            Advance(wave, 1.81f);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f));
             Assert.That(stats.DodgesPerType[ObstacleType.SideWave], Is.EqualTo(1));
         }
@@ -238,9 +239,11 @@ namespace EyesOnTheLight.Tests
         public void SideWaveHitCostsThirtyPercentAndPushesRootOneMetreAwayHorizontally()
         {
             var wave = Spawn<SideWave>(ObstacleType.SideWave);
-            Advance(wave, 1.6f);
+            player.originRoot.position = wave.LaneCentre;
+            Vector3 start = player.originRoot.position;
+            Advance(wave, 4.31f);
             Assert.That(player.gauge.Spring, Is.EqualTo(0.7f).Within(0.0001f));
-            Assert.That(player.originRoot.position, Is.EqualTo(Vector3.back));
+            Assert.That(player.originRoot.position, Is.EqualTo(start + Vector3.back));
             wave.Step(1f);
             Assert.That(stats.HitsPerType[ObstacleType.SideWave], Is.EqualTo(1));
             Assert.That(stats.DodgesPerType[ObstacleType.SideWave], Is.Zero);
@@ -251,9 +254,11 @@ namespace EyesOnTheLight.Tests
         {
             player.gauge.Hit(0.25f);
             var wave = Spawn<SideWave>(ObstacleType.SideWave);
-            Advance(wave, 1.7f);
+            player.originRoot.position = wave.LaneCentre;
+            Vector3 start = player.originRoot.position;
+            Advance(wave, 4.31f);
             Assert.That(player.gauge.Spring, Is.EqualTo(0.75f));
-            Assert.That(player.originRoot.position, Is.EqualTo(Vector3.zero));
+            Assert.That(player.originRoot.position, Is.EqualTo(start));
         }
 
         [TestCase(false, 0.6f, 1, 0)]
@@ -261,9 +266,9 @@ namespace EyesOnTheLight.Tests
         public void LightningWaitsForBestDistanceWindowAndCompletesAfterStrike(bool escape, float spring, int hits, int dodges)
         {
             var lightning = Spawn<Lightning>(ObstacleType.Lightning);
-            Assert.That(lightning.radius, Is.EqualTo(1.2f));
-            if (escape) player.head.position += Vector3.right * 2f;
-            Advance(lightning, 1.5f);
+            Assert.That(lightning.radius, Is.EqualTo(2.2f));
+            if (escape) player.head.position += Vector3.right * 3f;
+            Advance(lightning, 2.5f);
             Assert.That(player.gauge.Spring, Is.EqualTo(1f).Within(0.0001f));
             Assert.That(lightning.IsComplete, Is.False);
             Advance(lightning, 0.26f);
@@ -286,7 +291,7 @@ namespace EyesOnTheLight.Tests
             if (cancel) lightning.Cancel();
             else
             {
-                Advance(lightning, 1.5f);
+                Advance(lightning, 2.5f);
                 Assert.That(fear.IsFearLook, Is.True);
                 Advance(lightning, 0.26f);
             }
@@ -300,12 +305,12 @@ namespace EyesOnTheLight.Tests
         {
             var wall = Spawn<WaveWall>(ObstacleType.WaveWall);
             player.head.localPosition = Vector3.up * 1.2f;
-            Advance(wall, 1.5f);
-            Advance(wall, 0.65f);
+            Advance(wall, 2.5f);
+            Advance(wall, 2.30f);
             player.head.localPosition = Vector3.up * 1.7f;
             Advance(wall, popTime);
             player.head.localPosition = Vector3.up * 1.2f;
-            Advance(wall, 1.5f - 0.65f - popTime + 0.02f);
+            Advance(wall, 3f - 2.30f - popTime + 0.02f);
             Assert.That(wall.IsComplete, Is.True);
             Assert.That(wall.WasHit, Is.EqualTo(hit));
             Assert.That(stats.HitsPerType[ObstacleType.WaveWall], Is.EqualTo(hit ? 1 : 0));
@@ -313,13 +318,13 @@ namespace EyesOnTheLight.Tests
         }
 
         [Test]
-        public void WaveWallDodgeCompletesOnlyAfterFullOnePointFiveSecondPass()
+        public void WaveWallDodgeCompletesOnlyAfterFullThreeSecondPass()
         {
             var wall = Spawn<WaveWall>(ObstacleType.WaveWall);
             player.head.localPosition = Vector3.up * 1.2f;
-            Advance(wall, 1.5f);
+            Advance(wall, 2.5f);
             wall.OnHeadHit(null);
-            Advance(wall, 1.48f);
+            Advance(wall, 2.98f);
             Assert.That(wall.IsComplete, Is.False);
             Assert.That(stats.DodgesPerType[ObstacleType.WaveWall], Is.Zero);
             Advance(wall, 0.03f);

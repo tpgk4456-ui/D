@@ -93,4 +93,11 @@ MonoBehaviour:
   rowing: {fileID: 0}
   leftArm: {fileID: 161695473968265047}
   rightArm: {fileID: 0}
-  amplitude: 14
+  torso: {fileID: 7823029228224308473}
+  amplitude: 30
+  hipPivot: {x: 0.8000001, y: 0.65, z: 0.6680196}
+--- !u!4 &7823029228224308473 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4167280743394806330, guid: 3ac7f798552c45cea34fffa68e8c92a2, type: 3}
+  m_PrefabInstance: {fileID: 6144559585493610179}
+  m_PrefabAsset: {fileID: 0}

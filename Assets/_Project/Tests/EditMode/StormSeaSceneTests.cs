@@ -67,8 +67,8 @@ namespace EyesOnTheLight.Tests
             var data = ShaderUtil.GetShaderData(shader).GetSerializedSubshader(0);
             Assert.That(data.PassCount, Is.EqualTo(1));
             Assert.That(data.GetPass(0).Name, Is.EqualTo("ForwardLit").IgnoreCase);
-            Assert.That(renderer.sharedMaterial.GetTexture("_DetailNormalA"), Is.Not.Null);
-            Assert.That(renderer.sharedMaterial.GetTexture("_DetailNormalB"), Is.Not.Null);
+            Assert.That(renderer.sharedMaterial.GetFloat("_DetailStrength"), Is.Zero,
+                "The stylized storm surface has no fine normal detail");
             var sea = visual.GetComponent<StormSea>();
             Assert.That(sea.intensity, Is.EqualTo(index == 1 ? 1f : 0.8f));
             Assert.That(sea.calmRadius, Is.EqualTo(StormSea.CalmInnerRadius));

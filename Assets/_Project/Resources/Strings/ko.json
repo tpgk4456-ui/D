@@ -36,12 +36,12 @@
   "desktop_put_down": "[E] 내려놓기",
   "desktop_place_boat": "[E] 배에 싣기",
   "desktop_pull_rope": "[E] 밧줄 당기기",
-  "desktop_help": "마우스: 고개(시선) 돌리기\n클릭: 버튼·빛 선택 / 오른손 쳐내기\nR (빛에서 눈을 뗀 채): 팔 흔들어 걷기\nCtrl: 숙이기   Q / E: 왼쪽 / 오른쪽 기울이기\nEnter: 시작 / 대화 넘기기\nR: 노 젓기 (원이 겹칠 때 탭)\nL: 다가온 빛 선택   C: 키 보정 (서 있을 때)\nF10: 영어 / 한국어",
+  "desktop_help": "마우스: 고개(시선) 돌리기\n클릭: 버튼·빛 선택\nR: 팔 흔들어 걷기\nCtrl: 숙이기   Q / E: 왼쪽 / 오른쪽 기울이기\nEnter: 시작 / 대화 넘기기\nR: 노 젓기 (원이 겹칠 때 탭)\nL: 다가온 빛 선택   C: 키 보정 (서 있을 때)\nF10: 영어 / 한국어",
   "desktop_debug_help": "\nF5 / F6 / F7 / F8: S0 / S1 / S2 / S3\nTab: 대화 묶음 건너뛰기   F9: 목표 완료",
   "faith_label": "믿음",
   "spring": "태엽 {0}%",
-  "focus_on": "<color=#ffd27a>빛을 바라보는 중 (감기, 제자리)</color>",
-  "focus_off": "빛에서 눈을 뗌 (걸을 수 있음)",
+  "focus_on": "<color=#ffd27a>빛을 바라보는 중 (태엽 감는 중)</color>",
+  "focus_off": "빛에서 눈을 뗌 (태엽 풀리는 중)",
   "pose_duck": "숙임",
   "pose_left": "왼쪽 기울임",
   "pose_right": "오른쪽 기울임",
@@ -88,5 +88,12 @@
   "control_swing": "앞뒤로",
   "prompt_swing_row": "박자에 맞춰 당기기",
   "rhythm_perfect": "완벽해요!",
-  "rhythm_good": "좋아요"
+  "rhythm_good": "좋아요",
+  "hazard_wave_left": "← 왼쪽에서 파도! 흰 선 밖으로 피하세요",
+  "hazard_wave_right": "오른쪽에서 파도! 흰 선 밖으로 피하세요 →",
+  "hazard_lightning": "번개! 흰 원 밖으로 달리세요",
+  "hazard_wall": "큰 파도! 몸을 숙인 채 버티세요",
+  "hazard_wall_desktop": "큰 파도! 몸을 숙인 채 버티세요 (Ctrl)",
+  "hazard_barrel": "앞에 통이 있어요! 옆으로 피하세요",
+  "hazard_flying": "잔해가 날아와요! 손으로 쳐내세요"
 }
